@@ -1,0 +1,357 @@
+"""Reading the monitor and keeping its measurements."""
+
+from __future__ import annotations
+
+import asyncio
+from datetime import datetime
+import logging
+import time
+from typing import Any
+
+from bleak.backends.device import BLEDevice
+from bleak.exc import BleakError
+from bleak_retry_connector import BleakClientWithServiceCache, establish_connection
+
+from homeassistant.components import bluetooth
+from homeassistant.components.bluetooth import BluetoothServiceInfoBleak
+from homeassistant.config_entries import ConfigEntry
+from homeassistant.const import CONF_ADDRESS
+from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
+from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers.storage import Store
+from homeassistant.util import dt as dt_util
+
+from .const import (
+    CONF_PERSONS,
+    DOMAIN,
+    EVENT_MEASUREMENT,
+    MAX_STORED,
+    NOTIFY_UUID,
+    RESPONSE_TIMEOUT,
+    RESYNC_INTERVAL,
+    RETRY_BACKOFF,
+    WRITE_UUID,
+)
+from .protocol import (
+    CMD_GET_MEASUREMENTS,
+    FrameAssembler,
+    Measurement,
+    ProtocolError,
+    parse_measurements,
+)
+from .records import Record, record_key, record_time, to_record
+from .statistics import async_update_statistics
+
+_LOGGER = logging.getLogger(__name__)
+
+STORAGE_VERSION = 1
+
+type MicrolifeConfigEntry = ConfigEntry[MicrolifeDevice]
+
+
+class MicrolifeDevice:
+    """One Microlife monitor: triggers, Bluetooth session and stored readings."""
+
+    def __init__(self, hass: HomeAssistant, entry: ConfigEntry) -> None:
+        """Initialize the device."""
+        self.hass = hass
+        self.entry = entry
+        self.address: str = entry.data[CONF_ADDRESS]
+        self.name: str = entry.title
+        self.persons: list[str] = list(entry.options.get(CONF_PERSONS, []))
+
+        self.records: list[Record] = []
+        self.current_person: str | None = None
+        self.last_sync: datetime | None = None
+        self.memory_count: int | None = None
+        self.initialized = False
+        # Id of the monitor in the device registry, set during setup.
+        self.device_id: str | None = None
+
+        self._store: Store[dict[str, Any]] = Store(
+            hass, STORAGE_VERSION, f"{DOMAIN}.{entry.entry_id}"
+        )
+        self._listeners: set[CALLBACK_TYPE] = set()
+        self._sync_lock = asyncio.Lock()
+        self._last_success = 0.0
+        self._last_failure = 0.0
+        self._failures = 0
+        self._cancel_advertisement: CALLBACK_TYPE | None = None
+
+    # ------------------------------------------------------------------ setup
+
+    async def async_start(self) -> None:
+        """Load stored readings and start listening for the monitor."""
+        if (data := await self._store.async_load()) is not None:
+            self.records = data.get("records", [])
+            self.current_person = data.get("current_person")
+            self.memory_count = data.get("memory_count")
+            self.initialized = data.get("initialized", False)
+            if last_sync := data.get("last_sync"):
+                self.last_sync = dt_util.parse_datetime(last_sync)
+        if self.current_person not in self.persons:
+            self.current_person = None
+        self._cancel_advertisement = bluetooth.async_register_advertisement_callback(
+            self.hass, self._async_on_advertisement, self.address
+        )
+
+    @callback
+    def async_stop(self) -> None:
+        """Stop listening for the monitor."""
+        if self._cancel_advertisement is not None:
+            self._cancel_advertisement()
+            self._cancel_advertisement = None
+
+    async def async_flush(self) -> None:
+        """Write the readings to disk now."""
+        await self._store.async_save(self._data_to_save())
+
+    async def async_remove_storage(self) -> None:
+        """Delete the stored readings."""
+        await self._store.async_remove()
+
+    def _async_save(self) -> None:
+        self._store.async_delay_save(self._data_to_save, 1.0)
+
+    @callback
+    def _data_to_save(self) -> dict[str, Any]:
+        return {
+            "records": self.records,
+            "current_person": self.current_person,
+            "memory_count": self.memory_count,
+            "initialized": self.initialized,
+            "last_sync": self.last_sync.isoformat() if self.last_sync else None,
+        }
+
+    # -------------------------------------------------------------- listeners
+
+    @callback
+    def async_add_listener(self, update_callback: CALLBACK_TYPE) -> CALLBACK_TYPE:
+        """Call update_callback whenever the data changes."""
+        self._listeners.add(update_callback)
+
+        @callback
+        def remove() -> None:
+            self._listeners.discard(update_callback)
+
+        return remove
+
+    @callback
+    def _async_notify(self) -> None:
+        for update_callback in list(self._listeners):
+            update_callback()
+
+    # ---------------------------------------------------------------- queries
+
+    def latest(self, person: str | None = None) -> Record | None:
+        """Return the newest reading, optionally of one person."""
+        for record in reversed(self.records):
+            if person is None or record.get("person") == person:
+                return record
+        return None
+
+    def recent(self, count: int, person: str | None = None) -> list[Record]:
+        """Return the newest readings, newest first."""
+        result: list[Record] = []
+        for record in reversed(self.records):
+            if person is None or record.get("person") == person:
+                result.append(record)
+                if len(result) == count:
+                    break
+        return result
+
+    # ---------------------------------------------------------------- persons
+
+    @callback
+    def async_set_current_person(self, person: str | None) -> None:
+        """Choose who the next readings belong to."""
+        self.current_person = person
+        self._async_save()
+        self._async_notify()
+
+    @callback
+    def async_reassign_latest(self, person: str | None) -> None:
+        """Move the newest reading to another person."""
+        if (record := self.latest()) is None:
+            raise HomeAssistantError(
+                translation_domain=DOMAIN, translation_key="no_measurements"
+            )
+        previous = record.get("person")
+        if previous == person:
+            return
+        record["person"] = person
+        self._async_save()
+        # Rebuild the statistics of both persons from the stored readings.
+        for affected in (previous, person):
+            if affected is not None:
+                async_update_statistics(self, person=affected, rebuild=True)
+        self._async_notify()
+
+    # ---------------------------------------------------------------- trigger
+
+    @callback
+    def _async_on_advertisement(self, service_info: BluetoothServiceInfoBleak) -> None:
+        """Start a read when a scanner hears the monitor.
+
+        The monitor only advertises for a while after a measurement, so an
+        advertisement means there is probably something new to read.
+        """
+        if not service_info.connectable or self._sync_lock.locked():
+            return
+        now = time.monotonic()
+        if self._last_success and now - self._last_success < RESYNC_INTERVAL:
+            return
+        if self._last_failure and now - self._last_failure < RETRY_BACKOFF:
+            return
+        self.entry.async_create_background_task(
+            self.hass,
+            self._async_triggered_sync(service_info.device),
+            f"{DOMAIN} sync {self.address}",
+        )
+
+    async def _async_triggered_sync(self, ble_device: BLEDevice) -> None:
+        try:
+            await self.async_sync(ble_device)
+        except HomeAssistantError as err:
+            # The monitor often stops advertising before a connection is made;
+            # the next advertisement triggers another attempt.
+            level = logging.WARNING if self._failures == 3 else logging.DEBUG
+            _LOGGER.log(level, "Could not read %s: %s", self.name, err)
+
+    # ------------------------------------------------------------------- sync
+
+    async def async_sync(self, ble_device: BLEDevice | None = None) -> int:
+        """Connect to the monitor, read its memory, return the new readings.
+
+        ble_device is the device as reported by the scanner that just heard
+        the monitor; it is used when Home Assistant has no better one.
+        """
+        if self._sync_lock.locked():
+            raise HomeAssistantError(
+                translation_domain=DOMAIN, translation_key="sync_in_progress"
+            )
+        async with self._sync_lock:
+            try:
+                frame = await self._async_read_frame(ble_device)
+                response = parse_measurements(frame)
+            except (BleakError, TimeoutError, ProtocolError) as err:
+                self._last_failure = time.monotonic()
+                self._failures += 1
+                raise HomeAssistantError(
+                    translation_domain=DOMAIN,
+                    translation_key="sync_failed",
+                    translation_placeholders={"error": str(err) or type(err).__name__},
+                ) from err
+            self._last_success = time.monotonic()
+            self._last_failure = 0.0
+            self._failures = 0
+            if response.invalid_records:
+                _LOGGER.warning(
+                    "%s sent %d record(s) that could not be decoded",
+                    self.name,
+                    response.invalid_records,
+                )
+            return self._async_process(response.reported_count, response.measurements)
+
+    def _best_ble_device(self, fallback: BLEDevice | None) -> BLEDevice | None:
+        """Return the monitor through the connectable scanner hearing it best."""
+        return (
+            bluetooth.async_ble_device_from_address(
+                self.hass, self.address, connectable=True
+            )
+            or fallback
+        )
+
+    async def _async_read_frame(self, fallback: BLEDevice | None) -> bytes:
+        ble_device = self._best_ble_device(fallback)
+        if ble_device is None:
+            raise BleakError("the monitor is not in range of a connectable scanner")
+
+        assembler = FrameAssembler()
+        loop = asyncio.get_running_loop()
+        result: asyncio.Future[bytes] = loop.create_future()
+
+        def on_notification(_sender: Any, data: bytearray) -> None:
+            if result.done():
+                return
+            try:
+                frame = assembler.feed(bytes(data))
+            except ProtocolError as err:
+                result.set_exception(err)
+                return
+            if frame is not None:
+                result.set_result(frame)
+
+        client = await establish_connection(
+            BleakClientWithServiceCache,
+            ble_device,
+            self.name,
+            max_attempts=3,
+            ble_device_callback=lambda: self._best_ble_device(ble_device),
+        )
+        try:
+            await client.start_notify(NOTIFY_UUID, on_notification)
+            await client.write_gatt_char(
+                WRITE_UUID, CMD_GET_MEASUREMENTS, response=True
+            )
+            async with asyncio.timeout(RESPONSE_TIMEOUT):
+                return await result
+        finally:
+            if not result.done():
+                result.cancel()
+            await client.disconnect()
+
+    @callback
+    def _async_process(
+        self, reported_count: int, measurements: list[Measurement]
+    ) -> int:
+        """Store readings not seen before and publish them."""
+        known = {record_key(record) for record in self.records}
+        # Everything found at the very first read is history: it is imported,
+        # but belongs to nobody and raises no events.
+        first_read = not self.initialized
+        person = None if first_read else self.current_person
+
+        new_records: list[Record] = []
+        for measurement in measurements:
+            record = to_record(measurement, person)
+            if record_key(record) in known:
+                continue
+            known.add(record_key(record))
+            new_records.append(record)
+
+        self.memory_count = reported_count
+        self.last_sync = dt_util.utcnow()
+        self.initialized = True
+
+        if new_records:
+            self.records.extend(new_records)
+            self.records.sort(key=lambda record: record["t"])
+            del self.records[:-MAX_STORED]
+            async_update_statistics(self, person=None, changed=new_records)
+            if person is not None:
+                async_update_statistics(self, person=person, changed=new_records)
+            if not first_read:
+                for record in new_records:
+                    self.hass.bus.async_fire(
+                        EVENT_MEASUREMENT,
+                        {
+                            "device_id": self.device_id,
+                            "address": self.address,
+                            "systolic": record["s"],
+                            "diastolic": record["d"],
+                            "pulse": record["p"],
+                            "measured_at": record_time(record).isoformat(),
+                            "person": record["person"],
+                        },
+                    )
+            _LOGGER.debug(
+                "%s: %d new reading(s), %d in the monitor's memory",
+                self.name,
+                len(new_records),
+                reported_count,
+            )
+
+        self._async_save()
+        self._async_notify()
+        return len(new_records)

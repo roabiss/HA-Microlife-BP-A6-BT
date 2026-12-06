@@ -1,0 +1,88 @@
+{
+  "config": {
+    "flow_title": "{name}",
+    "step": {
+      "user": {
+        "title": "Microlife blood pressure monitor",
+        "description": "Take a measurement so the monitor switches Bluetooth on, then choose it.",
+        "data": {
+          "address": "Monitor"
+        }
+      },
+      "persons": {
+        "title": "Set up {name}",
+        "description": "The monitor has a single memory and does not know who took a measurement. If several people use it, enter their names; you can then choose in Home Assistant who each new measurement belongs to. Leave empty if only one person uses it.",
+        "data": {
+          "persons": "People using the monitor"
+        }
+      }
+    },
+    "abort": {
+      "already_configured": "This monitor is already set up.",
+      "no_devices_found": "No Microlife BP A6 BT is in range right now. Take a measurement so it switches Bluetooth on, then try again."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "People using the monitor",
+        "description": "Measurements already assigned keep their person. Removing a name removes that person's sensors.",
+        "data": {
+          "persons": "People using the monitor"
+        }
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "systolic": {
+        "name": "Systolic"
+      },
+      "diastolic": {
+        "name": "Diastolic"
+      },
+      "pulse": {
+        "name": "Pulse"
+      },
+      "last_measurement": {
+        "name": "Last measurement"
+      },
+      "memory_count": {
+        "name": "Measurements in memory"
+      },
+      "last_sync": {
+        "name": "Last read"
+      }
+    },
+    "select": {
+      "current_person": {
+        "name": "Current person",
+        "state": {
+          "unassigned": "Unassigned"
+        }
+      },
+      "last_measurement_person": {
+        "name": "Person of last measurement",
+        "state": {
+          "unassigned": "Unassigned"
+        }
+      }
+    },
+    "button": {
+      "sync": {
+        "name": "Read now"
+      }
+    }
+  },
+  "exceptions": {
+    "sync_failed": {
+      "message": "Could not read the monitor: {error}. It has to be awake, with the Bluetooth symbol shown, and in range of a Bluetooth proxy."
+    },
+    "sync_in_progress": {
+      "message": "The monitor is already being read."
+    },
+    "no_measurements": {
+      "message": "There is no measurement yet."
+    }
+  }
+}

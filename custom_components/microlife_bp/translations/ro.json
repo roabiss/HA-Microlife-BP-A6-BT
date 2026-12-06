@@ -1,0 +1,88 @@
+{
+  "config": {
+    "flow_title": "{name}",
+    "step": {
+      "user": {
+        "title": "Tensiometru Microlife",
+        "description": "Fă o măsurătoare, ca tensiometrul să pornească Bluetooth-ul, apoi alege-l din listă.",
+        "data": {
+          "address": "Tensiometru"
+        }
+      },
+      "persons": {
+        "title": "Configurare {name}",
+        "description": "Tensiometrul are o singură memorie și nu știe cine a făcut măsurătoarea. Dacă îl folosesc mai multe persoane, scrie numele lor; apoi alegi din Home Assistant cui îi aparține fiecare măsurătoare nouă. Lasă gol dacă îl folosește o singură persoană.",
+        "data": {
+          "persons": "Persoanele care folosesc tensiometrul"
+        }
+      }
+    },
+    "abort": {
+      "already_configured": "Acest tensiometru este deja configurat.",
+      "no_devices_found": "Niciun Microlife BP A6 BT nu este în raza de acțiune acum. Fă o măsurătoare, ca să pornească Bluetooth-ul, și încearcă din nou."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Persoanele care folosesc tensiometrul",
+        "description": "Măsurătorile deja atribuite își păstrează persoana. Dacă ștergi un nume, dispar senzorii acelei persoane.",
+        "data": {
+          "persons": "Persoanele care folosesc tensiometrul"
+        }
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "systolic": {
+        "name": "Sistolică"
+      },
+      "diastolic": {
+        "name": "Diastolică"
+      },
+      "pulse": {
+        "name": "Puls"
+      },
+      "last_measurement": {
+        "name": "Ultima măsurătoare"
+      },
+      "memory_count": {
+        "name": "Măsurători în memorie"
+      },
+      "last_sync": {
+        "name": "Ultima citire"
+      }
+    },
+    "select": {
+      "current_person": {
+        "name": "Persoana curentă",
+        "state": {
+          "unassigned": "Neatribuit"
+        }
+      },
+      "last_measurement_person": {
+        "name": "Persoana ultimei măsurători",
+        "state": {
+          "unassigned": "Neatribuit"
+        }
+      }
+    },
+    "button": {
+      "sync": {
+        "name": "Citește acum"
+      }
+    }
+  },
+  "exceptions": {
+    "sync_failed": {
+      "message": "Tensiometrul nu a putut fi citit: {error}. Trebuie să fie pornit, cu simbolul Bluetooth afișat, și în raza unui proxy Bluetooth."
+    },
+    "sync_in_progress": {
+      "message": "Tensiometrul este deja în curs de citire."
+    },
+    "no_measurements": {
+      "message": "Nu există încă nicio măsurătoare."
+    }
+  }
+}

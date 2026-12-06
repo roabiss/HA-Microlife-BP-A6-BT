@@ -1,0 +1,37 @@
+"""Constants for the Microlife Blood Pressure integration."""
+
+from __future__ import annotations
+
+from typing import Final
+
+DOMAIN: Final = "microlife_bp"
+
+MANUFACTURER: Final = "Microlife"
+MODEL: Final = "BP A6 BT"
+
+LOCAL_NAME: Final = "A6 BT"
+SERVICE_UUID: Final = "0000fff0-0000-1000-8000-00805f9b34fb"
+NOTIFY_UUID: Final = "0000fff1-0000-1000-8000-00805f9b34fb"
+WRITE_UUID: Final = "0000fff2-0000-1000-8000-00805f9b34fb"
+
+CONF_PERSONS: Final = "persons"
+
+# Option value of the person selectors meaning "nobody".
+UNASSIGNED: Final = "unassigned"
+
+EVENT_MEASUREMENT: Final = "microlife_bp_measurement"
+
+# While the monitor keeps advertising after a reading, read it again at most
+# this often (seconds). A new reading taken in the meantime is picked up then.
+RESYNC_INTERVAL: Final = 90.0
+# Wait this long (seconds) after a failed attempt before trying again.
+RETRY_BACKOFF: Final = 10.0
+# Maximum time (seconds) to wait for the complete answer after the command.
+RESPONSE_TIMEOUT: Final = 30.0
+
+# Readings kept in the integration's own storage (the monitor keeps 99).
+MAX_STORED: Final = 5000
+# Readings listed in the attributes of the "last measurement" sensor.
+RECENT_COUNT: Final = 10
+
+METRICS: Final = ("systolic", "diastolic", "pulse")
