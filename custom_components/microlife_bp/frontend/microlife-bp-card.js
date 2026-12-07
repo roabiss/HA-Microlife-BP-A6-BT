@@ -16,6 +16,16 @@ const TEXT = {
     pulse: "Pulse",
     person: "Person",
     evaluation: "Evaluation",
+    last: "Last measurement",
+    whose: "Whose is it?",
+    evShort: {
+      normal: "Normal",
+      elevated: "Elevated",
+      stage1: "Stage 1",
+      stage2: "Stage 2",
+      crisis: "Crisis",
+      hypo: "Low",
+    },
     bp: "Blood pressure",
     none: "No measurements in this period.",
     loading: "Loading…",
@@ -62,6 +72,16 @@ const TEXT = {
     pulse: "Puls",
     person: "Persoană",
     evaluation: "Evaluare",
+    last: "Ultima măsurătoare",
+    whose: "A cui e?",
+    evShort: {
+      normal: "Normal",
+      elevated: "Crescută",
+      stage1: "Stadiul 1",
+      stage2: "Stadiul 2",
+      crisis: "Criză",
+      hypo: "Scăzută",
+    },
     bp: "Tensiune",
     none: "Nicio măsurătoare în această perioadă.",
     loading: "Se încarcă…",
@@ -100,6 +120,14 @@ const ALL = "__all__";
 const NOBODY = "__none__";
 const MAX_ROWS = 300;
 const COLOR = { sys: "#2f7fd6", dia: "#2e9d5b", pulse: "#17a2a8", limit: "#e0444e" };
+const EV_COLOR = {
+  normal: "#2e9d5b",
+  elevated: "#d9a400",
+  stage1: "#e8833a",
+  stage2: "#e0444e",
+  crisis: "#b3202c",
+  hypo: "#2f7fd6",
+};
 
 const language = (hass) => {
   const code =
@@ -313,22 +341,38 @@ class MicrolifeBpCard extends HTMLElement {
     }
   }
 
-  async _move() {
-    if (!this._data || !this._selected.size) return;
-    const person = this._target === NOBODY ? null : this._target;
+  async _assign(keys, person) {
+    if (!this._data || !keys.length) return;
     try {
       await this._hass.connection.sendMessagePromise({
         type: "microlife_bp/assign",
         entry_id: this._data.entry_id,
-        keys: [...this._selected],
+        keys,
         person,
       });
-      this._selected.clear();
+      for (const key of keys) this._selected.delete(key);
       this._message = null;
     } catch (err) {
       this._message = "failed";
     }
     this._render();
+  }
+
+  _move() {
+    return this._assign([...this._selected], this._target === NOBODY ? null : this._target);
+  }
+
+  // Newest reading of the selected person, whatever the period shown.
+  _latest() {
+    if (!this._data) return null;
+    let latest = null;
+    for (const r of this._data.records) {
+      if (this._person === NOBODY && r.person) continue;
+      if (this._person !== ALL && this._person !== NOBODY && r.person !== this._person) continue;
+      const time = new Date(r.t).getTime();
+      if (!latest || time >= latest.time) latest = { ...r, time };
+    }
+    return latest;
   }
 
   _records() {
@@ -456,8 +500,16 @@ class MicrolifeBpCard extends HTMLElement {
 
     const wide = this._width >= 760 && config.show_table && config.show_charts;
     const cardInner = Math.max(240, (this._width || 600) - 32);
-    this._chartWidth = wide ? cardInner - 440 - 16 : cardInner;
+    // The evaluation is a coloured dot everywhere; its text needs room.
+    const leftWidth = wide ? (this._width >= 960 ? 530 : 450) : 0;
+    this._chartWidth = wide ? cardInner - leftWidth - 16 : cardInner;
     const compact = !wide && cardInner < 520;
+    const evText = wide ? this._width >= 960 : !compact;
+    const evCell = (r) => {
+      const ev = classify(r.s, r.d);
+      const text = evText ? ` ${esc(t.evShort[ev])}` : "";
+      return `<td class="l ev" title="${esc(t.ev[ev])}"><span class="dot" style="background:${EV_COLOR[ev]}"></span>${text}</td>`;
+    };
 
     let body = "";
     if (this._error && !this._data) {
@@ -466,8 +518,36 @@ class MicrolifeBpCard extends HTMLElement {
       body = `<div class="empty">${esc(t.loading)}</div>`;
     } else {
       const records = this._records();
+      const latest = this._latest();
+      if (latest) {
+        const ev = classify(latest.s, latest.d);
+        let who = "";
+        if (latest.person && this._person === ALL) who = ` · ${esc(latest.person)}`;
+        let whose = "";
+        if (!latest.person && persons.length) {
+          whose =
+            `<div class="whose"><span>${esc(t.whose)}</span>` +
+            persons
+              .map((p) => `<button class="who" data-who="${esc(p)}">${esc(p)}</button>`)
+              .join("") +
+            "</div>";
+        }
+        body += `<div class="last" style="--ev:${EV_COLOR[ev]}">
+          <div class="lastmain">
+            <div class="lastlabel">${esc(t.last)}</div>
+            <div class="bpnum">${latest.s}<span class="slash">/</span>${latest.d}<span class="unit">mmHg</span></div>
+            <div class="pulsenum"><span class="heart">♥</span>${latest.p}<span class="unit">bpm</span></div>
+          </div>
+          <div class="lastside">
+            <span class="badge">${esc(t.ev[ev])}</span>
+            <div class="when">${esc(fmt.full.format(new Date(latest.time)))}${who}</div>
+            ${whose}
+          </div>
+        </div>`;
+        if (this._message && !config.show_table) body += `<div class="note err">${esc(t[this._message])}</div>`;
+      }
       if (!records.length) {
-        body = `<div class="empty">${esc(t.none)}</div>`;
+        body += `<div class="empty">${esc(t.none)}</div>`;
       } else {
         const mean = (key) =>
           Math.round(records.reduce((sum, r) => sum + r[key], 0) / records.length);
@@ -479,18 +559,18 @@ class MicrolifeBpCard extends HTMLElement {
           const rows = [...records].reverse().slice(0, MAX_ROWS);
           table += `<div class="tablebox"><table><thead><tr><th class="l">${esc(t.date)}</th><th>${esc(compact ? t.sysShort : t.sys)}</th><th>${esc(compact ? t.diaShort : t.dia)}</th><th>${esc(t.pulse)}</th>`;
           if (showPerson) table += `<th class="l">${esc(t.person)}</th>`;
-          if (!wide && !compact) table += `<th class="l ev">${esc(t.evaluation)}</th>`;
+          table += `<th class="l ev">${evText ? esc(t.evaluation) : ""}</th>`;
           table += "</tr></thead><tbody>";
           for (const r of rows) {
             const selected = this._selected.has(r.k) ? " sel" : "";
             const pick = showPerson ? ` data-k="${esc(r.k)}" tabindex="0"` : "";
-            table += `<tr class="${showPerson ? "pick" : ""}${selected}"${pick} title="${esc(t.ev[classify(r.s, r.d)])}">`;
+            table += `<tr class="${showPerson ? "pick" : ""}${selected}"${pick}>`;
             table += `<td class="l">${esc((compact ? fmt.short : fmt.full).format(new Date(r.time)))}</td>`;
             table += `<td class="${r.s >= sysLimit ? "hi" : ""}">${r.s}</td>`;
             table += `<td class="${r.d >= diaLimit ? "hi" : ""}">${r.d}</td>`;
             table += `<td>${r.p}</td>`;
             if (showPerson) table += `<td class="l">${r.person ? esc(r.person) : "–"}</td>`;
-            if (!wide && !compact) table += `<td class="l ev">${esc(t.ev[classify(r.s, r.d)])}</td>`;
+            table += evCell(r);
             table += "</tr>";
           }
           table += "</tbody></table></div>";
@@ -579,7 +659,20 @@ class MicrolifeBpCard extends HTMLElement {
         .summary b { color: var(--primary-text-color); font-weight: 600; }
         .content { display: flex; flex-direction: column-reverse; gap: 16px; }
         .content.wide { flex-direction: row; align-items: flex-start; }
-        .content.wide .left { flex: 0 0 440px; max-width: 440px; }
+        .content.wide .left { flex: 0 0 ${leftWidth}px; max-width: ${leftWidth}px; }
+        .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; vertical-align: baseline; }
+        .last { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 28px; padding: 14px 16px; margin-bottom: 12px;
+          border: 1px solid var(--divider-color, rgba(127,127,127,.3)); border-left: 5px solid var(--ev); border-radius: 10px; }
+        .lastlabel { font-size: 0.8rem; color: var(--secondary-text-color); margin-bottom: 2px; }
+        .bpnum { font-size: 2.3rem; font-weight: 600; line-height: 1.15; font-variant-numeric: tabular-nums; }
+        .pulsenum { font-size: 1.35rem; font-weight: 500; line-height: 1.3; font-variant-numeric: tabular-nums; }
+        .slash { margin: 0 0.12em; color: var(--secondary-text-color); font-weight: 400; }
+        .unit { font-size: 0.9rem; font-weight: 400; color: var(--secondary-text-color); margin-left: 0.35em; }
+        .heart { color: #e0444e; margin-right: 0.3em; }
+        .lastside { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+        .badge { display: inline-block; padding: 4px 12px; border-radius: 999px; background: var(--ev); color: #fff; font-size: 0.95rem; font-weight: 600; }
+        .when { font-size: 0.9rem; color: var(--secondary-text-color); }
+        .whose { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 0.9rem; }
         .charts { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
         svg { display: block; max-width: 100%; height: auto; }
         .tablebox { max-height: 440px; overflow: auto; border: 1px solid var(--divider-color, rgba(127,127,127,.3)); border-radius: 10px; }
@@ -637,6 +730,12 @@ class MicrolifeBpCard extends HTMLElement {
           ev.preventDefault();
           toggle(row);
         }
+      });
+    }
+    for (const button of root.querySelectorAll("button.who")) {
+      button.addEventListener("click", () => {
+        const latest = this._latest();
+        if (latest && !latest.person) this._assign([latest.k], button.dataset.who);
       });
     }
     const target = root.getElementById("target");

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.1
+
+Restart Home Assistant after updating, then reload the browser page.
+
+- Card: box with the last measurement of the chosen person, with the evaluation in colour
+- Card: “Whose is it?” buttons assign an unassigned last measurement with one tap
+- Card: evaluation column in the table
+
 ## 0.3.0
 
 Restart Home Assistant after updating, then reload the browser page.

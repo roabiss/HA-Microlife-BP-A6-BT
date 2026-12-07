@@ -132,8 +132,11 @@ dashboard resources. After installing or updating the integration, reload the br
 page once so the card is loaded.
 
 - Choose the person and the period (7, 30, 90 days, 1 year, all) at the top.
+- The box at the top shows the last measurement of the chosen person, with its
+  evaluation in colour. While that measurement belongs to nobody, buttons with the
+  persons' names let you assign it with one tap.
 - The table lists the stored readings, newest first; values at or above the thresholds
-  are red.
+  are red, and the last column shows the evaluation as a coloured dot.
 - The blood pressure chart shows systolic and diastolic with the thresholds as dotted
   lines; the pulse chart is below. On a phone the charts come first, then the table.
 - With persons configured, tap one or more rows and choose **Move to** to give those
@@ -327,8 +330,11 @@ resurse. După instalarea sau actualizarea integrării, reîncarcă o dată pagi
 browser, ca să se încarce cardul.
 
 - Sus alegi persoana și perioada (7, 30, 90 de zile, 1 an, tot).
+- Caseta de sus arată ultima măsurătoare a persoanei alese, cu evaluarea colorată. Cât
+  timp măsurătoarea nu e a nimănui, apar butoane cu numele persoanelor, ca să o atribui
+  dintr-o apăsare.
 - Tabelul afișează măsurătorile salvate, cele mai noi primele; valorile egale cu pragul
-  sau peste el sunt roșii.
+  sau peste el sunt roșii, iar ultima coloană arată evaluarea ca punct colorat.
 - Graficul de tensiune arată sistolica și diastolica, cu pragurile ca linii punctate;
   dedesubt este graficul de puls. Pe telefon apar întâi graficele, apoi tabelul.
 - Dacă ai persoane configurate, apeși pe unul sau mai multe rânduri și alegi **Mută la**
