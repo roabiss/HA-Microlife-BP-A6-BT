@@ -90,6 +90,11 @@ Names can be changed later under **Configure** → *People using the monitor*. I
 Assistant has persons defined, each name can be linked to one; the link is added to the
 event (`person_entity_id`) and to the person's sensors.
 
+Deleting a name removes that person's sensors and statistics, and their measurements
+become unassigned; move them to someone else first if you want to keep them assigned.
+If a measurement arrives dated in the future, Home Assistant shows a repair notice:
+the monitor's clock is wrong (see *Setting the clock*).
+
 ### Correcting older measurements
 
 **Configure** → *Move measurements to another person* lists the stored measurements,
@@ -305,6 +310,11 @@ aparțin nimănui, pentru că nu se mai știe cine le-a făcut.
 Numele se schimbă ulterior din **Configurare** → *Persoanele care folosesc
 tensiometrul*. Dacă în Home Assistant există persoane, fiecare nume poate fi legat de
 una; legătura apare în eveniment (`person_entity_id`) și la senzorii persoanei.
+
+Dacă ștergi un nume, senzorii și statisticile acelei persoane se șterg, iar măsurătorile
+ei devin neatribuite; mută-le întâi la altcineva dacă vrei să rămână atribuite. Dacă
+sosește o măsurătoare datată în viitor, Home Assistant afișează un mesaj în Reparații:
+ceasul tensiometrului este greșit (vezi *Potrivirea ceasului*).
 
 ### Corectarea măsurătorilor mai vechi
 

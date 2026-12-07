@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.0.1
+
+Corrections after a review of 1.0.0. Restart Home Assistant after updating, then reload the browser page.
+
+- Deleting a person now makes their measurements unassigned and removes their statistics; changing only the capitals of a name keeps the measurements
+- Names that clash with each other or are reserved are refused with a message
+- A measurement dated in the future raises a repair notice asking to set the monitor's clock
+- An error while disconnecting no longer discards a successful read
+- Card: subscribes again by itself after Home Assistant restarts
+- Card: the selection is cleared when the period changes; readable text on the “Elevated” badge
+- Removed a device-info usage that Home Assistant 2026.12 reports as deprecated
+- Missing translation added; distinct icons for “Elevated” and “Hypotension”
+- Checks: HACS validation and a weekly run
+
 ## 1.0.0
 
 First regular release. The integration is the same as in 0.3.1.

@@ -24,7 +24,9 @@
         "state": {
           "hypertension_stage_1": "mdi:alert",
           "hypertension_stage_2": "mdi:alert-circle",
-          "hypertensive_crisis": "mdi:alert-circle"
+          "hypertensive_crisis": "mdi:alert-circle",
+          "elevated": "mdi:alert-circle-outline",
+          "hypotension": "mdi:arrow-down-circle-outline"
         }
       }
     },

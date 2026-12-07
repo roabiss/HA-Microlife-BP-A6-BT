@@ -23,7 +23,11 @@
     },
     "abort": {
       "already_configured": "This monitor is already set up.",
-      "no_devices_found": "No Microlife BP A6 BT is in range right now. Take a measurement so it switches Bluetooth on, then try again."
+      "no_devices_found": "No Microlife BP A6 BT is in range right now. Take a measurement so it switches Bluetooth on, then try again.",
+      "already_in_progress": "The setup of this monitor is already open."
+    },
+    "error": {
+      "invalid_persons": "These names cannot be used: {names}. A name must differ from the others by more than capitals or accents, and must contain letters or digits."
     }
   },
   "options": {
@@ -37,7 +41,7 @@
       },
       "persons": {
         "title": "People using the monitor",
-        "description": "Measurements already assigned keep their person. Removing a name removes that person's sensors.",
+        "description": "If you delete a name, that person's sensors and statistics are removed and their measurements become unassigned.",
         "data": {
           "persons": "People using the monitor"
         }
@@ -59,6 +63,9 @@
       "not_loaded": "The integration is not running. Reload it and try again.",
       "no_persons": "No people are configured yet. Add their names first.",
       "no_measurements": "There is no measurement yet."
+    },
+    "error": {
+      "invalid_persons": "These names cannot be used: {names}. A name must differ from the others by more than capitals or accents, and must contain letters or digits."
     }
   },
   "entity": {
@@ -193,6 +200,12 @@
           "description": "Who the measurement belongs to. Leave empty for nobody."
         }
       }
+    }
+  },
+  "issues": {
+    "clock_ahead": {
+      "title": "The clock of {name} is ahead",
+      "description": "A measurement read from the monitor is dated {measured_at}, later than the present. Its clock is probably wrong, for example after changing the batteries. Wake the monitor and press **Set clock** on its device page, or set the date and time on the monitor itself. Measurements already stored with the wrong time keep it. This message disappears at the next measurement with a correct time."
     }
   }
 }

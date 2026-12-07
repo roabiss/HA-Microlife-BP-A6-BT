@@ -30,11 +30,12 @@ from homeassistant.helpers.selector import (
 from homeassistant.util import slugify
 
 from .const import (
-    CONF_PERSON_ENTITIES,
     CONF_PERSONS,
+    CONF_PERSON_ENTITIES,
     DOMAIN,
     HISTORY_CHOICES,
     LOCAL_NAME,
+    RESERVED_PERSONS,
     SERVICE_UUID,
     UNASSIGNED,
 )
@@ -50,17 +51,35 @@ _PERSON_ENTITY_SELECTOR = EntitySelector(EntitySelectorConfig(domain="person"))
 
 
 def clean_persons(raw: list[str] | None) -> list[str]:
-    """Strip the names and drop empty ones and duplicates."""
+    """Strip the names and drop empty, unusable and duplicate ones."""
+    return _split_persons(raw)[0]
+
+
+def rejected_persons(raw: list[str] | None) -> list[str]:
+    """Return the names that cannot be used, for the error message.
+
+    A name is refused when it is reserved or when another name before it
+    gives the same entity name (for example "Ana" and "ana").
+    """
+    return _split_persons(raw)[1]
+
+
+def _split_persons(raw: list[str] | None) -> tuple[list[str], list[str]]:
     persons: list[str] = []
-    seen = {slugify(UNASSIGNED)}
+    rejected: list[str] = []
+    seen = {slugify(UNASSIGNED): None}
     for raw_name in raw or []:
         name = raw_name.strip()
-        slug = slugify(name)
-        if not name or not slug or slug in seen:
+        if not name or name in persons:
             continue
-        seen.add(slug)
+        slug = slugify(name)
+        if not slug or slug in seen or name in RESERVED_PERSONS:
+            if name not in rejected:
+                rejected.append(name)
+            continue
+        seen[slug] = name
         persons.append(name)
-    return persons
+    return persons, rejected
 
 
 def clean_person_entities(
@@ -162,15 +181,25 @@ class MicrolifeConfigFlow(ConfigFlow, domain=DOMAIN):
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         """Confirm and optionally name the people who use the monitor."""
+        errors: dict[str, str] = {}
+        placeholders = {"name": DEFAULT_TITLE, "names": ""}
         if user_input is not None:
-            self._persons = clean_persons(user_input.get(CONF_PERSONS))
-            if self._persons and _has_person_entities(self.hass):
-                return await self.async_step_link()
-            return self._async_finish({})
+            if rejected := rejected_persons(user_input.get(CONF_PERSONS)):
+                errors[CONF_PERSONS] = "invalid_persons"
+                placeholders["names"] = ", ".join(rejected)
+            else:
+                self._persons = clean_persons(user_input.get(CONF_PERSONS))
+                if self._persons and _has_person_entities(self.hass):
+                    return await self.async_step_link()
+                return self._async_finish({})
         return self.async_show_form(
             step_id="persons",
-            data_schema=vol.Schema({vol.Optional(CONF_PERSONS): _PERSONS_SELECTOR}),
-            description_placeholders={"name": DEFAULT_TITLE},
+            data_schema=self.add_suggested_values_to_schema(
+                vol.Schema({vol.Optional(CONF_PERSONS): _PERSONS_SELECTOR}),
+                user_input or {},
+            ),
+            errors=errors,
+            description_placeholders=placeholders,
         )
 
     async def async_step_link(
@@ -212,17 +241,26 @@ class MicrolifeOptionsFlow(OptionsFlow):
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         """Edit the names."""
+        errors: dict[str, str] = {}
+        placeholders = {"names": ""}
         if user_input is not None:
-            self._persons = clean_persons(user_input.get(CONF_PERSONS))
-            if self._persons and _has_person_entities(self.hass):
-                return await self.async_step_link()
-            return self._async_finish({})
+            if rejected := rejected_persons(user_input.get(CONF_PERSONS)):
+                errors[CONF_PERSONS] = "invalid_persons"
+                placeholders["names"] = ", ".join(rejected)
+            else:
+                self._persons = clean_persons(user_input.get(CONF_PERSONS))
+                if self._persons and _has_person_entities(self.hass):
+                    return await self.async_step_link()
+                return self._async_finish({})
         return self.async_show_form(
             step_id="persons",
             data_schema=self.add_suggested_values_to_schema(
                 vol.Schema({vol.Optional(CONF_PERSONS): _PERSONS_SELECTOR}),
-                {CONF_PERSONS: self.config_entry.options.get(CONF_PERSONS, [])},
+                user_input
+                or {CONF_PERSONS: self.config_entry.options.get(CONF_PERSONS, [])},
             ),
+            errors=errors,
+            description_placeholders=placeholders,
         )
 
     async def async_step_link(

@@ -18,13 +18,16 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_ADDRESS
 from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.storage import Store
+from homeassistant.util import slugify
 from homeassistant.util import dt as dt_util
 
 from .const import (
     ACK_TIMEOUT,
-    CONF_PERSON_ENTITIES,
+    CLOCK_TOLERANCE,
     CONF_PERSONS,
+    CONF_PERSON_ENTITIES,
     DOMAIN,
     EVENT_MEASUREMENT,
     MAX_STORED,
@@ -45,7 +48,7 @@ from .protocol import (
     parse_measurements,
 )
 from .records import Record, record_key, record_time, to_record
-from .statistics import async_update_statistics
+from .statistics import async_clear_statistics, async_update_statistics
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -104,8 +107,67 @@ class MicrolifeDevice:
                 self.last_sync = dt_util.parse_datetime(last_sync)
         if self.current_person not in self.persons:
             self.current_person = None
+        self._async_reconcile_persons()
         self._cancel_advertisement = bluetooth.async_register_advertisement_callback(
             self.hass, self._async_on_advertisement, self.address
+        )
+
+    @callback
+    def _async_reconcile_persons(self) -> None:
+        """Bring the stored readings in line with the configured persons.
+
+        Readings of a person that was removed become unassigned and that
+        person's statistics are deleted. A name that only changed its spelling
+        (same slug, for example other capitals) keeps its readings.
+        """
+        by_slug = {slugify(person): person for person in self.persons}
+        removed: set[str] = set()
+        renamed: set[str] = set()
+        for record in self.records:
+            person = record.get("person")
+            if person is None or person in self.persons:
+                continue
+            if (new_name := by_slug.get(slugify(person))) is not None:
+                record["person"] = new_name
+                renamed.add(new_name)
+            else:
+                record["person"] = None
+                removed.add(person)
+        if not removed and not renamed:
+            return
+        _LOGGER.debug(
+            "%s: persons changed; unassigned the readings of %s, renamed to %s",
+            self.name,
+            sorted(removed),
+            sorted(renamed),
+        )
+        for person in removed:
+            async_clear_statistics(self, person)
+        for person in renamed:
+            async_update_statistics(self, person=person, rebuild=True)
+        self._async_save()
+
+    @callback
+    def _async_check_clock(self, new_records: list[Record]) -> None:
+        """Raise a repair issue while the monitor's clock is ahead."""
+        issue_id = f"clock_ahead_{self.entry.entry_id}"
+        limit = dt_util.now() + CLOCK_TOLERANCE
+        ahead = [record for record in new_records if record_time(record) > limit]
+        if not ahead:
+            ir.async_delete_issue(self.hass, DOMAIN, issue_id)
+            return
+        newest = max(record_time(record) for record in ahead)
+        ir.async_create_issue(
+            self.hass,
+            DOMAIN,
+            issue_id,
+            is_fixable=False,
+            severity=ir.IssueSeverity.WARNING,
+            translation_key="clock_ahead",
+            translation_placeholders={
+                "name": self.name,
+                "measured_at": f"{newest:%d.%m.%Y %H:%M}",
+            },
         )
 
     @callback
@@ -361,7 +423,11 @@ class MicrolifeDevice:
         finally:
             if not result.done():
                 result.cancel()
-            await client.disconnect()
+            try:
+                await client.disconnect()
+            except (BleakError, TimeoutError) as err:
+                # The answer, if any, is already in hand.
+                _LOGGER.debug("%s: disconnect failed: %s", self.name, err)
 
     async def _async_end_session(self, client: BleakClientWithServiceCache) -> None:
         """Tell the monitor we are done, so it does not wait for more.
@@ -399,6 +465,7 @@ class MicrolifeDevice:
         self.initialized = True
 
         if new_records:
+            self._async_check_clock(new_records)
             self.records.extend(new_records)
             self.records.sort(key=lambda record: record["t"])
             del self.records[:-MAX_STORED]

@@ -120,6 +120,8 @@ const ALL = "__all__";
 const NOBODY = "__none__";
 const MAX_ROWS = 300;
 const COLOR = { sys: "#2f7fd6", dia: "#2e9d5b", pulse: "#17a2a8", limit: "#e0444e" };
+// Text on the evaluation badge: dark where white would be hard to read.
+const EV_TEXT = { elevated: "#1f1a00" };
 const EV_COLOR = {
   normal: "#2e9d5b",
   elevated: "#d9a400",
@@ -181,6 +183,15 @@ class MicrolifeBpCard extends HTMLElement {
     this._subscribing = false;
     this._retry = null;
     this._message = null;
+    this._attempts = 0;
+    this._readyConnection = null;
+    this._onReady = () => {
+      // The old subscription died with the old connection.
+      this._unsub = null;
+      clearTimeout(this._retry);
+      this._retry = null;
+      this._subscribe();
+    };
   }
 
   static getStubConfig() {
@@ -282,6 +293,10 @@ class MicrolifeBpCard extends HTMLElement {
 
   disconnectedCallback() {
     if (this._observer) this._observer.disconnect();
+    if (this._readyConnection) {
+      this._readyConnection.removeEventListener("ready", this._onReady);
+      this._readyConnection = null;
+    }
     this._unsubscribe();
   }
 
@@ -297,20 +312,34 @@ class MicrolifeBpCard extends HTMLElement {
 
   _retryLater() {
     clearTimeout(this._retry);
+    // Quick at first (a reload takes seconds), then slower.
+    this._attempts += 1;
+    const delay = this._attempts <= 5 ? 4000 : 30000;
     this._retry = setTimeout(() => {
       this._retry = null;
       this._subscribe();
-    }, 4000);
+    }, delay);
   }
 
   async _subscribe() {
     if (!this._hass || !this.isConnected || this._unsub || this._subscribing) return;
     if (this._retry) return;
     this._subscribing = true;
+    const connection = this._hass.connection;
+    if (this._readyConnection !== connection && connection.addEventListener) {
+      // After Home Assistant restarts, the connection comes back before the
+      // integration is loaded: subscribe again ourselves, with retries.
+      if (this._readyConnection) {
+        this._readyConnection.removeEventListener("ready", this._onReady);
+      }
+      connection.addEventListener("ready", this._onReady);
+      this._readyConnection = connection;
+    }
+    const wanted = this._config.entry_id || null;
     const message = { type: "microlife_bp/subscribe" };
-    if (this._config.entry_id) message.entry_id = this._config.entry_id;
+    if (wanted) message.entry_id = wanted;
     try {
-      const unsub = await this._hass.connection.subscribeMessage((payload) => {
+      const unsub = await connection.subscribeMessage((payload) => {
         if (payload.unloaded) {
           // The integration is reloading: ask again in a moment.
           this._unsubscribe();
@@ -318,6 +347,7 @@ class MicrolifeBpCard extends HTMLElement {
           return;
         }
         this._error = null;
+        this._attempts = 0;
         this._data = payload;
         const known = new Set(payload.records.map((r) => r.k));
         for (const key of [...this._selected]) if (!known.has(key)) this._selected.delete(key);
@@ -329,9 +359,16 @@ class MicrolifeBpCard extends HTMLElement {
           this._person = ALL;
         }
         this._render();
-      }, message);
-      if (this.isConnected) this._unsub = unsub;
-      else Promise.resolve(unsub()).catch(() => {});
+      }, message, { resubscribe: false });
+      if (!this.isConnected) {
+        Promise.resolve(unsub()).catch(() => {});
+      } else if ((this._config.entry_id || null) !== wanted) {
+        // Another monitor was chosen in the editor meanwhile.
+        Promise.resolve(unsub()).catch(() => {});
+        setTimeout(() => this._subscribe(), 0);
+      } else {
+        this._unsub = unsub;
+      }
     } catch (err) {
       this._error = "noMonitor";
       this._render();
@@ -532,7 +569,7 @@ class MicrolifeBpCard extends HTMLElement {
               .join("") +
             "</div>";
         }
-        body += `<div class="last" style="--ev:${EV_COLOR[ev]}">
+        body += `<div class="last" style="--ev:${EV_COLOR[ev]};--evtext:${EV_TEXT[ev] || "#fff"}">
           <div class="lastmain">
             <div class="lastlabel">${esc(t.last)}</div>
             <div class="bpnum">${latest.s}<span class="slash">/</span>${latest.d}<span class="unit">mmHg</span></div>
@@ -670,7 +707,7 @@ class MicrolifeBpCard extends HTMLElement {
         .unit { font-size: 0.9rem; font-weight: 400; color: var(--secondary-text-color); margin-left: 0.35em; }
         .heart { color: #e0444e; margin-right: 0.3em; }
         .lastside { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
-        .badge { display: inline-block; padding: 4px 12px; border-radius: 999px; background: var(--ev); color: #fff; font-size: 0.95rem; font-weight: 600; }
+        .badge { display: inline-block; padding: 4px 12px; border-radius: 999px; background: var(--ev); color: var(--evtext, #fff); font-size: 0.95rem; font-weight: 600; }
         .when { font-size: 0.9rem; color: var(--secondary-text-color); }
         .whose { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 0.9rem; }
         .charts { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
@@ -714,6 +751,7 @@ class MicrolifeBpCard extends HTMLElement {
     });
     root.getElementById("period").addEventListener("change", (ev) => {
       this._period = ev.target.value;
+      this._selected.clear();
       this._render();
     });
     const toggle = (row) => {

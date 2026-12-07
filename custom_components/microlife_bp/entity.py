@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 from homeassistant.helpers.device_registry import CONNECTION_BLUETOOTH, DeviceInfo
 from homeassistant.helpers.entity import Entity
 from homeassistant.util import slugify
@@ -35,14 +37,16 @@ class MicrolifeEntity(Entity):
         else:
             slug = slugify(person)
             self._attr_unique_id = f"{device.address}_{slug}_{key}"
+            info: dict[str, Any] = {}
+            if device.device_id is not None:
+                info["via_device_id"] = device.device_id
             self._attr_device_info = DeviceInfo(
                 identifiers={(DOMAIN, f"{device.address}_{slug}")},
                 name=f"{device.name} {person}",
                 manufacturer=MANUFACTURER,
                 model=MODEL,
+                **info,
             )
-            if device.device_id is not None:
-                self._attr_device_info["via_device_id"] = device.device_id
 
     async def async_added_to_hass(self) -> None:
         """Update when the device has new data."""

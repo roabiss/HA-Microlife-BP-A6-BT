@@ -5,6 +5,9 @@ name: Validate
 on:
   push:
   pull_request:
+  # Weekly, so a new Home Assistant test package is picked up without a change.
+  schedule:
+    - cron: "23 4 * * 1"
   workflow_dispatch:
 
 permissions:
@@ -33,6 +36,14 @@ jobs:
       - name: Run the tests
         run: pytest -q
 
+  hacs:
+    name: HACS validation
+    runs-on: ubuntu-latest
+    steps:
+      - uses: hacs/action@main
+        with:
+          category: integration
+
   card:
     name: Card syntax
     runs-on: ubuntu-latest
@@ -45,7 +56,7 @@ jobs:
   # CHANGELOG.md as notes.
   release:
     name: Release
-    needs: [hassfest, tests, card]
+    needs: [hassfest, hacs, tests, card]
     if: >-
       github.ref == 'refs/heads/main' &&
       (github.event_name == 'push' || github.event_name == 'workflow_dispatch')

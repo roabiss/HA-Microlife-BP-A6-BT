@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import timedelta
 from typing import Final
 
 DOMAIN: Final = "microlife_bp"
@@ -42,3 +43,10 @@ RECENT_COUNT: Final = 10
 HISTORY_CHOICES: Final = 300
 
 METRICS: Final = ("systolic", "diastolic", "pulse")
+
+# A reading dated later than this after the present means the monitor's clock
+# is wrong.
+CLOCK_TOLERANCE: Final = timedelta(minutes=15)
+
+# Names the dashboard card uses for "everyone" and "nobody".
+RESERVED_PERSONS: Final = frozenset({"__all__", "__none__"})

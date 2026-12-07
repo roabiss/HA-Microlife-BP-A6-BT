@@ -117,3 +117,17 @@ def async_update_statistics(
                 )
             )
         async_add_external_statistics(hass, metadata, statistics)
+
+
+@callback
+def async_clear_statistics(device: MicrolifeDevice, person: str) -> None:
+    """Delete the statistics series of a person that no longer exists."""
+    hass = device.hass
+    if "recorder" not in hass.config.components:
+        return
+
+    from homeassistant.components.recorder import get_instance
+
+    get_instance(hass).async_clear_statistics(
+        [statistic_id(device, metric, person) for metric in METRICS]
+    )

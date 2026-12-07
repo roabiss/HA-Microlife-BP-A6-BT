@@ -23,7 +23,11 @@
     },
     "abort": {
       "already_configured": "Acest tensiometru este deja configurat.",
-      "no_devices_found": "Niciun Microlife BP A6 BT nu este în raza de acțiune acum. Fă o măsurătoare, ca să pornească Bluetooth-ul, și încearcă din nou."
+      "no_devices_found": "Niciun Microlife BP A6 BT nu este în raza de acțiune acum. Fă o măsurătoare, ca să pornească Bluetooth-ul, și încearcă din nou.",
+      "already_in_progress": "Configurarea acestui tensiometru este deja deschisă."
+    },
+    "error": {
+      "invalid_persons": "Aceste nume nu pot fi folosite: {names}. Un nume trebuie să difere de celelalte prin mai mult decât litere mari sau diacritice și să conțină litere sau cifre."
     }
   },
   "options": {
@@ -37,7 +41,7 @@
       },
       "persons": {
         "title": "Persoanele care folosesc tensiometrul",
-        "description": "Măsurătorile deja atribuite își păstrează persoana. Dacă ștergi un nume, dispar senzorii acelei persoane.",
+        "description": "Dacă ștergi un nume, senzorii și statisticile acelei persoane se șterg, iar măsurătorile ei devin neatribuite.",
         "data": {
           "persons": "Persoanele care folosesc tensiometrul"
         }
@@ -59,6 +63,9 @@
       "not_loaded": "Integrarea nu rulează. Reîncarc-o și încearcă din nou.",
       "no_persons": "Nu este configurată nicio persoană. Adaugă întâi numele.",
       "no_measurements": "Nu există încă nicio măsurătoare."
+    },
+    "error": {
+      "invalid_persons": "Aceste nume nu pot fi folosite: {names}. Un nume trebuie să difere de celelalte prin mai mult decât litere mari sau diacritice și să conțină litere sau cifre."
     }
   },
   "entity": {
@@ -193,6 +200,12 @@
           "description": "Cui îi aparține măsurătoarea. Lasă gol pentru nimeni."
         }
       }
+    }
+  },
+  "issues": {
+    "clock_ahead": {
+      "title": "Ceasul aparatului {name} este înainte",
+      "description": "O măsurătoare citită din tensiometru are data {measured_at}, mai târzie decât momentul actual. Probabil ceasul lui este greșit, de exemplu după schimbarea bateriilor. Pornește tensiometrul și apasă **Potrivește ceasul** în pagina dispozitivului sau potrivește data și ora direct pe aparat. Măsurătorile deja salvate cu ora greșită rămân așa. Mesajul dispare la următoarea măsurătoare cu ora corectă."
     }
   }
 }
