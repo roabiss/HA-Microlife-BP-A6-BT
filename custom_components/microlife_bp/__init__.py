@@ -4,13 +4,23 @@ from __future__ import annotations
 
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import config_validation as cv, device_registry as dr
+from homeassistant.helpers.typing import ConfigType
 from homeassistant.util import slugify
 
-from .const import CONF_PERSONS, DOMAIN, MANUFACTURER, MODEL
+from .const import CONF_PERSON_ENTITIES, CONF_PERSONS, DOMAIN, MANUFACTURER, MODEL
 from .device import MicrolifeConfigEntry, MicrolifeDevice
+from .services import async_setup_services
 
 PLATFORMS: list[Platform] = [Platform.BUTTON, Platform.SELECT, Platform.SENSOR]
+
+CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
+
+
+async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
+    """Register the actions."""
+    async_setup_services(hass)
+    return True
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: MicrolifeConfigEntry) -> bool:
@@ -55,13 +65,17 @@ async def async_remove_entry(hass: HomeAssistant, entry: MicrolifeConfigEntry) -
 async def _async_options_updated(
     hass: HomeAssistant, entry: MicrolifeConfigEntry
 ) -> None:
-    """Reload when the list of persons changes.
+    """Reload when the persons or their links change.
 
     Home Assistant also calls this for changes that are not ours, for example
     when it records that a scanner discovered the monitor again; those must
     not interrupt a read in progress.
     """
-    if entry.options.get(CONF_PERSONS, []) != entry.runtime_data.persons:
+    device = entry.runtime_data
+    if (
+        entry.options.get(CONF_PERSONS, []) != device.persons
+        or entry.options.get(CONF_PERSON_ENTITIES, {}) != device.person_entities
+    ):
         await hass.config_entries.async_reload(entry.entry_id)
 
 

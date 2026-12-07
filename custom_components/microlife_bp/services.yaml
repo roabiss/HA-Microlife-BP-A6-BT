@@ -1,0 +1,38 @@
+get_measurements:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: microlife_bp
+    person:
+      selector:
+        text:
+    start:
+      selector:
+        datetime:
+    end:
+      selector:
+        datetime:
+    limit:
+      default: 100
+      selector:
+        number:
+          min: 1
+          max: 5000
+          mode: box
+
+assign_measurement:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: microlife_bp
+    measured_at:
+      required: true
+      selector:
+        datetime:
+    person:
+      selector:
+        text:

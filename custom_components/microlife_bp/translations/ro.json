@@ -15,6 +15,10 @@
         "data": {
           "persons": "Persoanele care folosesc tensiometrul"
         }
+      },
+      "link": {
+        "title": "Legătura cu persoanele din Home Assistant",
+        "description": "Opțional. Pentru fiecare nume poți alege persoana corespunzătoare din Home Assistant. Legătura apare în eveniment și la senzori, pentru automatizări. Lasă câmpul gol dacă nu vrei legătură."
       }
     },
     "abort": {
@@ -25,12 +29,36 @@
   "options": {
     "step": {
       "init": {
+        "title": "Tensiometru Microlife",
+        "menu_options": {
+          "persons": "Persoanele care folosesc tensiometrul",
+          "history": "Mută măsurători la altă persoană"
+        }
+      },
+      "persons": {
         "title": "Persoanele care folosesc tensiometrul",
         "description": "Măsurătorile deja atribuite își păstrează persoana. Dacă ștergi un nume, dispar senzorii acelei persoane.",
         "data": {
           "persons": "Persoanele care folosesc tensiometrul"
         }
+      },
+      "link": {
+        "title": "Legătura cu persoanele din Home Assistant",
+        "description": "Opțional. Pentru fiecare nume poți alege persoana corespunzătoare din Home Assistant. Legătura apare în eveniment și la senzori, pentru automatizări. Lasă câmpul gol dacă nu vrei legătură."
+      },
+      "history": {
+        "title": "Mută măsurători la altă persoană",
+        "description": "Alege una sau mai multe măsurători (cele mai noi sunt primele) și persoana căreia îi aparțin. Senzorii și statisticile ei se actualizează.",
+        "data": {
+          "measurements": "Măsurători",
+          "person": "Aparțin lui"
+        }
       }
+    },
+    "abort": {
+      "not_loaded": "Integrarea nu rulează. Reîncarc-o și încearcă din nou.",
+      "no_persons": "Nu este configurată nicio persoană. Adaugă întâi numele.",
+      "no_measurements": "Nu există încă nicio măsurătoare."
     }
   },
   "entity": {
@@ -52,6 +80,17 @@
       },
       "last_sync": {
         "name": "Ultima citire"
+      },
+      "evaluation": {
+        "name": "Evaluare",
+        "state": {
+          "normal": "Normal",
+          "elevated": "Tensiune crescută",
+          "hypertension_stage_1": "Hipertensiune stadiul 1",
+          "hypertension_stage_2": "Hipertensiune stadiul 2",
+          "hypertensive_crisis": "Criză hipertensivă",
+          "hypotension": "Hipotensiune"
+        }
       }
     },
     "select": {
@@ -71,6 +110,9 @@
     "button": {
       "sync": {
         "name": "Citește acum"
+      },
+      "set_clock": {
+        "name": "Potrivește ceasul"
       }
     }
   },
@@ -83,6 +125,74 @@
     },
     "no_measurements": {
       "message": "Nu există încă nicio măsurătoare."
+    },
+    "clock_failed": {
+      "message": "Ceasul tensiometrului nu a putut fi potrivit: {error}. Aparatul trebuie să fie pornit, cu simbolul Bluetooth afișat, și în raza unui proxy Bluetooth."
+    },
+    "clock_not_confirmed": {
+      "message": "Tensiometrul nu a confirmat ora nouă (răspuns: {answer}). Verifică ora de pe ecranul lui."
+    },
+    "device_not_found": {
+      "message": "Acest dispozitiv nu este un tensiometru Microlife configurat în Home Assistant sau integrarea lui nu rulează."
+    },
+    "unknown_person": {
+      "message": "„{person}” nu este una dintre persoanele configurate pentru acest tensiometru ({persons})."
+    },
+    "measurement_not_found": {
+      "message": "Nu există nicio măsurătoare salvată făcută la {measured_at}."
+    }
+  },
+  "selector": {
+    "person": {
+      "options": {
+        "unassigned": "Neatribuit"
+      }
+    }
+  },
+  "services": {
+    "get_measurements": {
+      "name": "Citește măsurătorile",
+      "description": "Întoarce măsurătorile salvate ale unui tensiometru, cele mai noi primele.",
+      "fields": {
+        "device_id": {
+          "name": "Tensiometru",
+          "description": "Tensiometrul."
+        },
+        "person": {
+          "name": "Persoană",
+          "description": "Doar măsurătorile acestei persoane. Lasă gol pentru toate."
+        },
+        "start": {
+          "name": "De la",
+          "description": "Doar măsurătorile făcute la sau după această dată."
+        },
+        "end": {
+          "name": "Până la",
+          "description": "Doar măsurătorile făcute la sau înainte de această dată."
+        },
+        "limit": {
+          "name": "Număr maxim",
+          "description": "Câte măsurători să întoarcă cel mult."
+        }
+      }
+    },
+    "assign_measurement": {
+      "name": "Atribuie măsurătoarea",
+      "description": "Mută la o persoană măsurătoarea făcută la o anumită dată și oră.",
+      "fields": {
+        "device_id": {
+          "name": "Tensiometru",
+          "description": "Tensiometrul."
+        },
+        "measured_at": {
+          "name": "Făcută la",
+          "description": "Data și ora măsurătorii, la minut."
+        },
+        "person": {
+          "name": "Persoană",
+          "description": "Cui îi aparține măsurătoarea. Lasă gol pentru nimeni."
+        }
+      }
     }
   }
 }

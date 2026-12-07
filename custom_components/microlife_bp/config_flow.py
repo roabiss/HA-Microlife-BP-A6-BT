@@ -17,20 +17,36 @@ from homeassistant.config_entries import (
     OptionsFlow,
 )
 from homeassistant.const import CONF_ADDRESS
-from homeassistant.core import callback
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.selector import (
+    EntitySelector,
+    EntitySelectorConfig,
     SelectSelector,
     SelectSelectorConfig,
+    SelectSelectorMode,
     TextSelector,
     TextSelectorConfig,
 )
 from homeassistant.util import slugify
 
-from .const import CONF_PERSONS, DOMAIN, LOCAL_NAME, SERVICE_UUID, UNASSIGNED
+from .const import (
+    CONF_PERSON_ENTITIES,
+    CONF_PERSONS,
+    DOMAIN,
+    HISTORY_CHOICES,
+    LOCAL_NAME,
+    SERVICE_UUID,
+    UNASSIGNED,
+)
+from .records import Record, record_key, record_time
 
 DEFAULT_TITLE = "Microlife BP A6 BT"
 
+CONF_MEASUREMENTS = "measurements"
+CONF_PERSON = "person"
+
 _PERSONS_SELECTOR = TextSelector(TextSelectorConfig(multiple=True))
+_PERSON_ENTITY_SELECTOR = EntitySelector(EntitySelectorConfig(domain="person"))
 
 
 def clean_persons(raw: list[str] | None) -> list[str]:
@@ -47,8 +63,38 @@ def clean_persons(raw: list[str] | None) -> list[str]:
     return persons
 
 
+def clean_person_entities(
+    persons: list[str], raw: dict[str, Any] | None
+) -> dict[str, str]:
+    """Keep the links of configured persons that have an entity chosen."""
+    return {name: entity_id for name in persons if (entity_id := (raw or {}).get(name))}
+
+
+def _has_person_entities(hass: HomeAssistant) -> bool:
+    return bool(hass.states.async_entity_ids("person"))
+
+
+def _link_schema(persons: list[str]) -> vol.Schema:
+    """One optional Home Assistant person per configured name."""
+    return vol.Schema({vol.Optional(name): _PERSON_ENTITY_SELECTOR for name in persons})
+
+
 def _is_supported(info: BluetoothServiceInfoBleak) -> bool:
     return info.name == LOCAL_NAME and SERVICE_UUID in info.service_uuids
+
+
+def _record_id(record: Record) -> str:
+    return "|".join(str(part) for part in record_key(record))
+
+
+def _record_label(record: Record) -> str:
+    label = (
+        f"{record_time(record):%d.%m.%Y %H:%M} — "
+        f"{record['s']}/{record['d']} mmHg, {record['p']} bpm"
+    )
+    if person := record.get("person"):
+        label += f" — {person}"
+    return label
 
 
 class MicrolifeConfigFlow(ConfigFlow, domain=DOMAIN):
@@ -60,6 +106,7 @@ class MicrolifeConfigFlow(ConfigFlow, domain=DOMAIN):
         """Initialize the flow."""
         self._address: str | None = None
         self._discovered: dict[str, str] = {}
+        self._persons: list[str] = []
 
     @staticmethod
     @callback
@@ -116,34 +163,138 @@ class MicrolifeConfigFlow(ConfigFlow, domain=DOMAIN):
     ) -> ConfigFlowResult:
         """Confirm and optionally name the people who use the monitor."""
         if user_input is not None:
-            assert self._address is not None
-            return self.async_create_entry(
-                title=DEFAULT_TITLE,
-                data={CONF_ADDRESS: self._address},
-                options={CONF_PERSONS: clean_persons(user_input.get(CONF_PERSONS))},
-            )
+            self._persons = clean_persons(user_input.get(CONF_PERSONS))
+            if self._persons and _has_person_entities(self.hass):
+                return await self.async_step_link()
+            return self._async_finish({})
         return self.async_show_form(
             step_id="persons",
             data_schema=vol.Schema({vol.Optional(CONF_PERSONS): _PERSONS_SELECTOR}),
             description_placeholders={"name": DEFAULT_TITLE},
         )
 
+    async def async_step_link(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Optionally link each name to a Home Assistant person."""
+        if user_input is not None:
+            return self._async_finish(user_input)
+        return self.async_show_form(
+            step_id="link", data_schema=_link_schema(self._persons)
+        )
+
+    def _async_finish(self, links: dict[str, Any]) -> ConfigFlowResult:
+        assert self._address is not None
+        return self.async_create_entry(
+            title=DEFAULT_TITLE,
+            data={CONF_ADDRESS: self._address},
+            options={
+                CONF_PERSONS: self._persons,
+                CONF_PERSON_ENTITIES: clean_person_entities(self._persons, links),
+            },
+        )
+
 
 class MicrolifeOptionsFlow(OptionsFlow):
-    """Change the people who use the monitor."""
+    """Change the people who use the monitor, or who took which measurement."""
+
+    def __init__(self) -> None:
+        """Initialize the flow."""
+        self._persons: list[str] = []
 
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Edit the persons."""
+        """Choose what to change."""
+        return self.async_show_menu(step_id="init", menu_options=["persons", "history"])
+
+    async def async_step_persons(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Edit the names."""
         if user_input is not None:
-            return self.async_create_entry(
-                data={CONF_PERSONS: clean_persons(user_input.get(CONF_PERSONS))}
-            )
+            self._persons = clean_persons(user_input.get(CONF_PERSONS))
+            if self._persons and _has_person_entities(self.hass):
+                return await self.async_step_link()
+            return self._async_finish({})
         return self.async_show_form(
-            step_id="init",
+            step_id="persons",
             data_schema=self.add_suggested_values_to_schema(
                 vol.Schema({vol.Optional(CONF_PERSONS): _PERSONS_SELECTOR}),
                 {CONF_PERSONS: self.config_entry.options.get(CONF_PERSONS, [])},
+            ),
+        )
+
+    async def async_step_link(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Optionally link each name to a Home Assistant person."""
+        if user_input is not None:
+            return self._async_finish(user_input)
+        return self.async_show_form(
+            step_id="link",
+            data_schema=self.add_suggested_values_to_schema(
+                _link_schema(self._persons),
+                self.config_entry.options.get(CONF_PERSON_ENTITIES, {}),
+            ),
+        )
+
+    def _async_finish(self, links: dict[str, Any]) -> ConfigFlowResult:
+        return self.async_create_entry(
+            data={
+                **self.config_entry.options,
+                CONF_PERSONS: self._persons,
+                CONF_PERSON_ENTITIES: clean_person_entities(self._persons, links),
+            }
+        )
+
+    async def async_step_history(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Move stored measurements to another person."""
+        device = getattr(self.config_entry, "runtime_data", None)
+        if device is None:
+            return self.async_abort(reason="not_loaded")
+        if not device.persons:
+            return self.async_abort(reason="no_persons")
+        records: list[Record] = device.recent(HISTORY_CHOICES)
+        if not records:
+            return self.async_abort(reason="no_measurements")
+
+        if user_input is not None:
+            chosen = set(user_input[CONF_MEASUREMENTS])
+            person = user_input[CONF_PERSON]
+            device.async_assign(
+                [record for record in records if _record_id(record) in chosen],
+                None if person == UNASSIGNED else person,
+            )
+            # Nothing in the options changed; this only closes the dialog.
+            return self.async_create_entry(data=dict(self.config_entry.options))
+
+        return self.async_show_form(
+            step_id="history",
+            data_schema=vol.Schema(
+                {
+                    vol.Required(CONF_MEASUREMENTS): SelectSelector(
+                        SelectSelectorConfig(
+                            options=[
+                                {
+                                    "value": _record_id(record),
+                                    "label": _record_label(record),
+                                }
+                                for record in records
+                            ],
+                            multiple=True,
+                            mode=SelectSelectorMode.DROPDOWN,
+                        )
+                    ),
+                    vol.Required(CONF_PERSON): SelectSelector(
+                        SelectSelectorConfig(
+                            options=[UNASSIGNED, *device.persons],
+                            translation_key="person",
+                            mode=SelectSelectorMode.DROPDOWN,
+                        )
+                    ),
+                }
             ),
         )

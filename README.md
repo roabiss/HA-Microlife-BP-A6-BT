@@ -24,7 +24,10 @@ that Home Assistant uses. No cloud, no phone app, no code on the ESP.
 - **Several people, one monitor**: the BP A6 BT has a single memory and does not know
   who took a measurement. You can name the people who use it; each gets their own
   sensors and statistics.
+- An **evaluation** sensor (normal, elevated, hypertension stage 1 and 2, hypertensive
+  crisis, hypotension) for the monitor and for each person.
 - An event, `microlife_bp_measurement`, for every new measurement.
+- Actions to read the stored measurements and to move them between persons.
 
 ## Requirements
 
@@ -58,7 +61,40 @@ With names configured you get two selectors on the monitor's device:
 - **Person of last measurement**: if the wrong person was selected, change it here and
   the newest measurement moves to the right person, statistics included.
 
-Names can be changed later under **Configure**.
+Names can be changed later under **Configure** → *People using the monitor*. If Home
+Assistant has persons defined, each name can be linked to one; the link is added to the
+event (`person_entity_id`) and to the person's sensors.
+
+### Correcting older measurements
+
+**Configure** → *Move measurements to another person* lists the stored measurements,
+newest first. Choose one or more and the person they belong to.
+
+The same is available as actions, for scripts and automations:
+
+- `microlife_bp.get_measurements` returns the stored measurements (optionally of one
+  person, within a period).
+- `microlife_bp.assign_measurement` moves the measurement taken at a given date and
+  time to a person.
+
+## Evaluation
+
+| Category | Condition (checked top to bottom) |
+| --- | --- |
+| Hypertensive crisis | systolic ≥ 180 or diastolic ≥ 120 |
+| Hypertension stage 2 | systolic ≥ 140 or diastolic ≥ 90 |
+| Hypertension stage 1 | systolic ≥ 130 or diastolic ≥ 80 |
+| Elevated | systolic ≥ 120 |
+| Hypotension | systolic < 90 or diastolic < 60 |
+| Normal | everything else |
+
+This is a simple classification of single readings, not a diagnosis.
+
+## Setting the clock (experimental)
+
+The **Set clock** button sends Home Assistant's local time to the monitor. The command
+comes from the protocol of a sibling model and has not been confirmed on many BP A6 BT
+units: press it with the monitor awake and check the time on its display afterwards.
 
 ## Graphs of the history
 
@@ -83,7 +119,8 @@ systolic: 122
 diastolic: 77
 pulse: 92
 measured_at: "2026-12-05T11:27:00+02:00"
-person: Ana        # or null
+person: Ana                     # or null
+person_entity_id: person.ana    # or null
 ```
 
 ## Good to know
@@ -95,6 +132,8 @@ person: Ana        # or null
 - While the monitor keeps advertising after a measurement it is read again at most
   every 90 seconds.
 - **Read now** only works while the monitor is awake (Bluetooth symbol on its display).
+- After reading, the integration tells the monitor the session is over, so it does not
+  stay connected. If the monitor does not accept that command, nothing is lost.
 - Removing the integration deletes its stored measurements; the statistics stay.
 
 ## Protocol
@@ -152,7 +191,10 @@ fără aplicația de telefon, fără cod pe ESP.
   dinaintea instalării, ajung în statisticile Home Assistant, la ora lor reală.
 - **Mai multe persoane**: aparatul are o singură memorie și nu știe cine a măsurat.
   Poți introduce numele persoanelor; fiecare primește senzori și statistici proprii.
+- Un senzor de **evaluare** (normal, tensiune crescută, hipertensiune stadiul 1 și 2,
+  criză hipertensivă, hipotensiune), pentru aparat și pentru fiecare persoană.
 - Un eveniment, `microlife_bp_measurement`, la fiecare măsurătoare nouă.
+- Acțiuni pentru citirea măsurătorilor salvate și mutarea lor între persoane.
 
 ## Cerințe
 
@@ -182,6 +224,25 @@ aparțin nimănui, pentru că nu se mai știe cine le-a făcut.
 - **Persoana curentă**: o alegi înainte de măsurătoare; măsurătorile noi merg la ea.
 - **Persoana ultimei măsurători**: dacă a fost selectată persoana greșită, schimbi aici
   și ultima măsurătoare se mută la persoana corectă, cu tot cu statistici.
+
+Numele se schimbă ulterior din **Configurare** → *Persoanele care folosesc
+tensiometrul*. Dacă în Home Assistant există persoane, fiecare nume poate fi legat de
+una; legătura apare în eveniment (`person_entity_id`) și la senzorii persoanei.
+
+### Corectarea măsurătorilor mai vechi
+
+**Configurare** → *Mută măsurători la altă persoană* afișează măsurătorile salvate, cele
+mai noi primele. Alegi una sau mai multe și persoana căreia îi aparțin.
+
+Același lucru se poate face prin acțiuni: `microlife_bp.get_measurements` (citește
+măsurătorile salvate) și `microlife_bp.assign_measurement` (mută măsurătoarea făcută la
+o anumită dată și oră).
+
+## Potrivirea ceasului (experimental)
+
+Butonul **Potrivește ceasul** trimite tensiometrului ora locală din Home Assistant.
+Comanda vine din protocolul unui model înrudit: apasă butonul cu aparatul pornit și
+verifică apoi ora de pe ecranul lui.
 
 ## Graficele cu istoricul
 

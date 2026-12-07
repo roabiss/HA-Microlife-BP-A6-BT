@@ -15,6 +15,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from .const import METRICS, RECENT_COUNT
+from .evaluation import CATEGORIES, classify
 from .device import MicrolifeConfigEntry, MicrolifeDevice
 from .entity import MicrolifeEntity
 from .records import record_time
@@ -35,6 +36,7 @@ async def async_setup_entry(
     ]
     for person in (None, *device.persons):
         entities.extend(ValueSensor(device, metric, person) for metric in METRICS)
+        entities.append(EvaluationSensor(device, person))
         entities.append(LastMeasurementSensor(device, person))
     async_add_entities(entities)
 
@@ -63,6 +65,24 @@ class ValueSensor(MicrolifeEntity, SensorEntity):
         return record[self._field]
 
 
+class EvaluationSensor(MicrolifeEntity, SensorEntity):
+    """Category of the newest reading."""
+
+    _attr_device_class = SensorDeviceClass.ENUM
+    _attr_options = CATEGORIES
+
+    def __init__(self, device: MicrolifeDevice, person: str | None) -> None:
+        """Initialize the sensor."""
+        super().__init__(device, "evaluation", person)
+
+    @property
+    def native_value(self) -> str | None:
+        """Return the category of the newest reading."""
+        if (record := self._device.latest(self._person)) is None:
+            return None
+        return classify(record["s"], record["d"])
+
+
 class LastMeasurementSensor(MicrolifeEntity, SensorEntity):
     """When the newest reading was taken, with the most recent readings."""
 
@@ -82,7 +102,7 @@ class LastMeasurementSensor(MicrolifeEntity, SensorEntity):
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
         """Return the most recent readings, newest first."""
-        return {
+        attributes: dict[str, Any] = {
             "recent": [
                 {
                     "measured_at": record_time(record).isoformat(),
@@ -90,10 +110,16 @@ class LastMeasurementSensor(MicrolifeEntity, SensorEntity):
                     "diastolic": record["d"],
                     "pulse": record["p"],
                     "person": record.get("person"),
+                    "evaluation": classify(record["s"], record["d"]),
                 }
                 for record in self._device.recent(RECENT_COUNT, self._person)
             ]
         }
+        if self._person is not None:
+            attributes["person_entity_id"] = self._device.person_entities.get(
+                self._person
+            )
+        return attributes
 
 
 class MemoryCountSensor(MicrolifeEntity, SensorEntity):

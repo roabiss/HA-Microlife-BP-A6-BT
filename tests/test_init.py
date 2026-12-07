@@ -20,7 +20,7 @@ from homeassistant.components.recorder import Recorder
 from homeassistant.components.recorder.statistics import statistics_during_period
 from homeassistant.const import CONF_ADDRESS
 from homeassistant.core import Event, HomeAssistant
-from homeassistant.exceptions import HomeAssistantError
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import device_registry as dr
 from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import (
@@ -32,6 +32,7 @@ from pytest_homeassistant_custom_component.components.recorder.common import (
 )
 
 from custom_components.microlife_bp.const import (
+    CONF_PERSON_ENTITIES,
     CONF_PERSONS,
     DOMAIN,
     EVENT_MEASUREMENT,
@@ -40,7 +41,11 @@ from custom_components.microlife_bp.const import (
     SERVICE_UUID,
     WRITE_UUID,
 )
-from custom_components.microlife_bp.protocol import CMD_GET_MEASUREMENTS
+from custom_components.microlife_bp.protocol import (
+    CMD_DISCONNECT,
+    CMD_GET_MEASUREMENTS,
+    COMMAND_SET_CLOCK,
+)
 
 from .conftest import ADDRESS, build_frame, chunked
 
@@ -87,13 +92,28 @@ def service_info(connectable: bool = True) -> BluetoothServiceInfoBleak:
     )
 
 
-class FakeClient:
-    """A monitor that answers the read command with a prepared frame."""
+def ack_frame() -> bytes:
+    """Return the monitor's confirmation of a "set" command."""
+    frame = bytes([0x4D, 0x31, 0x00, 0x02, 0x81])
+    return frame + bytes([sum(frame) & 0xFF])
 
-    def __init__(self, frame: bytes, *, fail: Exception | None = None) -> None:
+
+class FakeClient:
+    """A monitor that answers the commands it understands."""
+
+    def __init__(
+        self,
+        frame: bytes = b"",
+        *,
+        fail: Exception | None = None,
+        clock_answer: bytes | None = None,
+        reject_disconnect: bool = False,
+    ) -> None:
         """Initialize the fake."""
         self.frame = frame
         self.fail = fail
+        self.clock_answer = ack_frame() if clock_answer is None else clock_answer
+        self.reject_disconnect = reject_disconnect
         self.written: list[bytes] = []
         self.disconnected = False
         self._callback: Callable[[Any, bytearray], None] | None = None
@@ -107,9 +127,15 @@ class FakeClient:
         assert response is True
         if self.fail is not None:
             raise self.fail
-        self.written.append(bytes(data))
+        data = bytes(data)
+        self.written.append(data)
         assert self._callback is not None
-        for chunk in chunked(self.frame):
+        if data == CMD_DISCONNECT:
+            if self.reject_disconnect:
+                raise BleakError("not connected")
+            return
+        answer = self.clock_answer if data[4] == COMMAND_SET_CLOCK else self.frame
+        for chunk in chunked(answer):
             self._callback(None, bytearray(chunk))
 
     async def disconnect(self) -> None:
@@ -194,7 +220,8 @@ async def test_read_on_advertisement(
         hear_monitor(hass)
         await hass.async_block_till_done(wait_background_tasks=True)
 
-    assert client.written == [CMD_GET_MEASUREMENTS]
+    # the read command, then the end-of-session command
+    assert client.written == [CMD_GET_MEASUREMENTS, CMD_DISCONNECT]
     assert client.disconnected
     assert state(hass, SYSTOLIC) == "150"
     assert state(hass, "sensor.microlife_bp_a6_bt_diastolic") == "81"
@@ -207,6 +234,10 @@ async def test_read_on_advertisement(
         2026, 3, 1, 21, 23, tzinfo=zone
     )
     assert len(last.attributes["recent"]) == 3
+    assert last.attributes["recent"][0]["evaluation"] == "hypertension_stage_2"
+    assert state(hass, "sensor.microlife_bp_a6_bt_evaluation") == (
+        "hypertension_stage_2"
+    )
     # history belongs to nobody and raises no events
     assert events == []
     assert state(hass, "sensor.microlife_bp_a6_bt_ana_systolic") == "unknown"
@@ -373,3 +404,155 @@ def test_resync_interval_is_sane() -> None:
 
     assert RESYNC_INTERVAL > RESPONSE_TIMEOUT
     assert timedelta(seconds=RESYNC_INTERVAL) < timedelta(minutes=10)
+
+
+async def test_end_of_session_command_may_fail(
+    hass: HomeAssistant, enable_bluetooth: None
+) -> None:
+    """A monitor that rejects the end-of-session command is still read."""
+    entry = await setup_entry(hass, [])
+    client = FakeClient(build_frame(HISTORY), reject_disconnect=True)
+    with patch_connection(client):
+        assert await entry.runtime_data.async_sync() == 3
+    assert client.disconnected
+    assert state(hass, SYSTOLIC) == "150"
+
+
+async def test_set_clock(hass: HomeAssistant, enable_bluetooth: None) -> None:
+    """The clock button sends Home Assistant's local time and wants an answer."""
+    await setup_entry(hass, [])
+    press = {"entity_id": "button.microlife_bp_a6_bt_set_clock"}
+
+    client = FakeClient()
+    with patch_connection(client):
+        await hass.services.async_call("button", "press", press, blocking=True)
+    command = client.written[0]
+    now = dt_util.now()
+    assert command[:5] == bytes([0x4D, 0xFF, 0x00, 0x08, COMMAND_SET_CLOCK])
+    assert command[5:8] == bytes([now.year - 2000, now.month, now.day])
+    assert command[8] == now.hour
+    assert command[-1] == sum(command[:-1]) & 0xFF
+    assert len(command) == 12
+    assert client.written[1] == CMD_DISCONNECT
+    assert client.disconnected
+
+    # an answer that is not the confirmation is reported
+    client = FakeClient(clock_answer=build_frame(HISTORY))
+    with patch_connection(client), pytest.raises(HomeAssistantError) as err:
+        await hass.services.async_call("button", "press", press, blocking=True)
+    assert err.value.translation_key == "clock_not_confirmed"
+
+    # not reachable
+    with pytest.raises(HomeAssistantError) as err:
+        await hass.services.async_call("button", "press", press, blocking=True)
+    assert err.value.translation_key == "clock_failed"
+
+
+async def test_linked_person_and_services(
+    hass: HomeAssistant, enable_bluetooth: None
+) -> None:
+    """Linked persons show up in the event; actions read and move readings."""
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        unique_id=ADDRESS,
+        data={CONF_ADDRESS: ADDRESS},
+        options={
+            CONF_PERSONS: ["Ana", "Ion"],
+            CONF_PERSON_ENTITIES: {"Ana": "person.ana", "Gone": "person.gone"},
+        },
+        title="Microlife BP A6 BT",
+    )
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    device = entry.runtime_data
+    # links of names that are not configured are ignored
+    assert device.person_entities == {"Ana": "person.ana"}
+
+    with patch_connection(FakeClient(build_frame(HISTORY))):
+        await device.async_sync()
+    device.async_set_current_person("Ana")
+    events = async_capture_events(hass, EVENT_MEASUREMENT)
+    with patch_connection(FakeClient(build_frame([*HISTORY, NEW]))):
+        await device.async_sync()
+    await hass.async_block_till_done()
+    assert events[0].data["person_entity_id"] == "person.ana"
+    ana_last = hass.states.get("sensor.microlife_bp_a6_bt_ana_last_measurement")
+    assert ana_last is not None
+    assert ana_last.attributes["person_entity_id"] == "person.ana"
+    assert state(hass, "sensor.microlife_bp_a6_bt_ana_evaluation") == "elevated"
+
+    device_id = device.device_id
+    response = await hass.services.async_call(
+        DOMAIN,
+        "get_measurements",
+        {"device_id": device_id},
+        blocking=True,
+        return_response=True,
+    )
+    assert [m["systolic"] for m in response["measurements"]] == [122, 150, 131, 135]
+    assert response["measurements"][0]["person"] == "Ana"
+    assert response["measurements"][0]["evaluation"] == "elevated"
+
+    response = await hass.services.async_call(
+        DOMAIN,
+        "get_measurements",
+        {"device_id": device_id, "person": "Ana", "limit": 5},
+        blocking=True,
+        return_response=True,
+    )
+    assert len(response["measurements"]) == 1
+
+    response = await hass.services.async_call(
+        DOMAIN,
+        "get_measurements",
+        {"device_id": device_id, "start": "2026-02-09 00:30:00", "end": "2026-03-02"},
+        blocking=True,
+        return_response=True,
+    )
+    assert [m["systolic"] for m in response["measurements"]] == [150, 131]
+
+    # move an old reading to Ion
+    await hass.services.async_call(
+        DOMAIN,
+        "assign_measurement",
+        {"device_id": device_id, "measured_at": "2026-03-01 21:23:00", "person": "Ion"},
+        blocking=True,
+    )
+    assert state(hass, "sensor.microlife_bp_a6_bt_ion_systolic") == "150"
+    assert state(hass, "sensor.microlife_bp_a6_bt_ana_systolic") == "122"
+    assert [row["mean"] for row in await stats(hass, f"{STAT}_ion_systolic")] == [150]
+
+    # and back to nobody
+    await hass.services.async_call(
+        DOMAIN,
+        "assign_measurement",
+        {"device_id": device_id, "measured_at": "2026-03-01 21:23:00"},
+        blocking=True,
+    )
+    assert state(hass, "sensor.microlife_bp_a6_bt_ion_systolic") == "unknown"
+    assert await stats(hass, f"{STAT}_ion_systolic") == []
+
+    for data, key in (
+        (
+            {"device_id": device_id, "measured_at": "2020-01-01 00:00:00"},
+            "measurement_not_found",
+        ),
+        (
+            {
+                "device_id": device_id,
+                "measured_at": "2026-03-01 21:23:00",
+                "person": "X",
+            },
+            "unknown_person",
+        ),
+        (
+            {"device_id": "nope", "measured_at": "2026-03-01 21:23:00"},
+            "device_not_found",
+        ),
+    ):
+        with pytest.raises(ServiceValidationError) as err:
+            await hass.services.async_call(
+                DOMAIN, "assign_measurement", data, blocking=True
+            )
+        assert err.value.translation_key == key

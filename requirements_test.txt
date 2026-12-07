@@ -1,7 +1,13 @@
 pytest-homeassistant-custom-component
+# requirements of the Home Assistant components the integration builds on
+aiousbwatcher
 bleak-retry-connector
 bluetooth-adapters
 bluetooth-auto-recovery
 bluetooth-data-tools
 dbus-fast
+fnv-hash-fast
 habluetooth
+psutil-home-assistant
+serialx
+SQLAlchemy

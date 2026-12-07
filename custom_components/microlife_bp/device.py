@@ -22,6 +22,8 @@ from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
 from .const import (
+    ACK_TIMEOUT,
+    CONF_PERSON_ENTITIES,
     CONF_PERSONS,
     DOMAIN,
     EVENT_MEASUREMENT,
@@ -33,10 +35,13 @@ from .const import (
     WRITE_UUID,
 )
 from .protocol import (
+    CMD_DISCONNECT,
     CMD_GET_MEASUREMENTS,
     FrameAssembler,
     Measurement,
     ProtocolError,
+    build_set_clock_command,
+    is_ack,
     parse_measurements,
 )
 from .records import Record, record_key, record_time, to_record
@@ -59,6 +64,12 @@ class MicrolifeDevice:
         self.address: str = entry.data[CONF_ADDRESS]
         self.name: str = entry.title
         self.persons: list[str] = list(entry.options.get(CONF_PERSONS, []))
+        # name -> entity id of the Home Assistant person it is linked to
+        self.person_entities: dict[str, str] = {
+            name: entity_id
+            for name, entity_id in entry.options.get(CONF_PERSON_ENTITIES, {}).items()
+            if name in self.persons and entity_id
+        }
 
         self.records: list[Record] = []
         self.current_person: str | None = None
@@ -176,16 +187,33 @@ class MicrolifeDevice:
             raise HomeAssistantError(
                 translation_domain=DOMAIN, translation_key="no_measurements"
             )
-        previous = record.get("person")
-        if previous == person:
-            return
-        record["person"] = person
+        self.async_assign([record], person)
+
+    @callback
+    def async_assign(self, records: list[Record], person: str | None) -> int:
+        """Move stored readings to a person (None: nobody). Return how many moved."""
+        affected: set[str] = set()
+        moved = 0
+        for record in records:
+            previous = record.get("person")
+            if previous == person:
+                continue
+            record["person"] = person
+            moved += 1
+            affected.update(name for name in (previous, person) if name is not None)
+        if not moved:
+            return 0
         self._async_save()
-        # Rebuild the statistics of both persons from the stored readings.
-        for affected in (previous, person):
-            if affected is not None:
-                async_update_statistics(self, person=affected, rebuild=True)
+        # Rebuild the statistics of everybody involved from the stored readings.
+        for name in affected:
+            async_update_statistics(self, person=name, rebuild=True)
         self._async_notify()
+        return moved
+
+    def find(self, measured_at: datetime) -> list[Record]:
+        """Return the readings taken at a given minute (local time)."""
+        wanted = measured_at.replace(tzinfo=None).isoformat(timespec="minutes")
+        return [record for record in self.records if record["t"] == wanted]
 
     # ---------------------------------------------------------------- trigger
 
@@ -232,7 +260,9 @@ class MicrolifeDevice:
             )
         async with self._sync_lock:
             try:
-                frame = await self._async_read_frame(ble_device)
+                frame = await self._async_request(
+                    CMD_GET_MEASUREMENTS, RESPONSE_TIMEOUT, ble_device
+                )
                 response = parse_measurements(frame)
             except (BleakError, TimeoutError, ProtocolError) as err:
                 self._last_failure = time.monotonic()
@@ -262,7 +292,34 @@ class MicrolifeDevice:
             or fallback
         )
 
-    async def _async_read_frame(self, fallback: BLEDevice | None) -> bytes:
+    async def async_set_clock(self) -> None:
+        """Set the monitor's clock to Home Assistant's local time."""
+        if self._sync_lock.locked():
+            raise HomeAssistantError(
+                translation_domain=DOMAIN, translation_key="sync_in_progress"
+            )
+        async with self._sync_lock:
+            command = build_set_clock_command(dt_util.now().replace(tzinfo=None))
+            try:
+                frame = await self._async_request(command, ACK_TIMEOUT, None)
+            except (BleakError, TimeoutError, ProtocolError) as err:
+                raise HomeAssistantError(
+                    translation_domain=DOMAIN,
+                    translation_key="clock_failed",
+                    translation_placeholders={"error": str(err) or type(err).__name__},
+                ) from err
+            if not is_ack(frame):
+                raise HomeAssistantError(
+                    translation_domain=DOMAIN,
+                    translation_key="clock_not_confirmed",
+                    translation_placeholders={"answer": frame.hex(" ").upper()},
+                )
+            _LOGGER.debug("%s: clock set, confirmed by the monitor", self.name)
+
+    async def _async_request(
+        self, command: bytes, timeout: float, fallback: BLEDevice | None
+    ) -> bytes:
+        """Connect, send one command, return the answer frame, disconnect."""
         ble_device = self._best_ble_device(fallback)
         if ble_device is None:
             raise BleakError("the monitor is not in range of a connectable scanner")
@@ -291,15 +348,27 @@ class MicrolifeDevice:
         )
         try:
             await client.start_notify(NOTIFY_UUID, on_notification)
-            await client.write_gatt_char(
-                WRITE_UUID, CMD_GET_MEASUREMENTS, response=True
-            )
-            async with asyncio.timeout(RESPONSE_TIMEOUT):
-                return await result
+            await client.write_gatt_char(WRITE_UUID, command, response=True)
+            async with asyncio.timeout(timeout):
+                frame = await result
+            await self._async_end_session(client)
+            return frame
         finally:
             if not result.done():
                 result.cancel()
             await client.disconnect()
+
+    async def _async_end_session(self, client: BleakClientWithServiceCache) -> None:
+        """Tell the monitor we are done, so it does not wait for more.
+
+        The answer is already in hand; if the monitor does not like or does not
+        answer this command, nothing is lost.
+        """
+        try:
+            async with asyncio.timeout(3):
+                await client.write_gatt_char(WRITE_UUID, CMD_DISCONNECT, response=True)
+        except (BleakError, TimeoutError) as err:
+            _LOGGER.debug("%s: end-of-session command not accepted: %s", self.name, err)
 
     @callback
     def _async_process(
@@ -343,6 +412,9 @@ class MicrolifeDevice:
                             "pulse": record["p"],
                             "measured_at": record_time(record).isoformat(),
                             "person": record["person"],
+                            "person_entity_id": self.person_entities.get(
+                                record["person"]
+                            ),
                         },
                     )
             _LOGGER.debug(

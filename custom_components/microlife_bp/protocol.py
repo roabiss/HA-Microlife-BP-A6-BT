@@ -42,6 +42,11 @@ RECORD_LENGTH = 7
 COUNT_OFFSET = 7
 
 COMMAND_GET_MEASUREMENTS = 0x00
+COMMAND_DISCONNECT = 0x04
+COMMAND_SET_CLOCK = 0x0D
+
+# Payload of the frame the monitor answers a successful "set" command with.
+ACK = 0x81
 
 
 class ProtocolError(Exception):
@@ -65,6 +70,27 @@ def build_command(command: int, payload: bytes = b"") -> bytes:
 CMD_GET_MEASUREMENTS = build_command(
     COMMAND_GET_MEASUREMENTS, bytes([0, 0, 0, 0, 0, 0, 0xFD])
 )
+
+
+# 4D FF 00 02 04 52. Tells the monitor the session is over. Taken from the
+# protocol of a sibling model (BP3GY1-2N); the BP A6 BT uses the same framing.
+CMD_DISCONNECT = build_command(COMMAND_DISCONNECT)
+
+
+def build_set_clock_command(now: datetime) -> bytes:
+    """Build the command that sets the monitor's clock to now (local time).
+
+    Like CMD_DISCONNECT this comes from the sibling model's protocol.
+    """
+    return build_command(
+        COMMAND_SET_CLOCK,
+        bytes([now.year - 2000, now.month, now.day, now.hour, now.minute, now.second]),
+    )
+
+
+def is_ack(frame: bytes) -> bool:
+    """Return True if frame is the monitor's confirmation of a "set" command."""
+    return len(frame) == HEADER_LENGTH + 2 and frame[HEADER_LENGTH] == ACK
 
 
 class FrameAssembler:

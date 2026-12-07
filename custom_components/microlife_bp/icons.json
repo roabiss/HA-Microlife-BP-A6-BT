@@ -1,19 +1,56 @@
 {
   "entity": {
     "sensor": {
-      "systolic": { "default": "mdi:heart-pulse" },
-      "diastolic": { "default": "mdi:heart-pulse" },
-      "pulse": { "default": "mdi:heart" },
-      "last_measurement": { "default": "mdi:calendar-clock" },
-      "memory_count": { "default": "mdi:counter" },
-      "last_sync": { "default": "mdi:bluetooth-transfer" }
+      "systolic": {
+        "default": "mdi:heart-pulse"
+      },
+      "diastolic": {
+        "default": "mdi:heart-pulse"
+      },
+      "pulse": {
+        "default": "mdi:heart"
+      },
+      "last_measurement": {
+        "default": "mdi:calendar-clock"
+      },
+      "memory_count": {
+        "default": "mdi:counter"
+      },
+      "last_sync": {
+        "default": "mdi:bluetooth-transfer"
+      },
+      "evaluation": {
+        "default": "mdi:check-circle",
+        "state": {
+          "hypertension_stage_1": "mdi:alert",
+          "hypertension_stage_2": "mdi:alert-circle",
+          "hypertensive_crisis": "mdi:alert-circle"
+        }
+      }
     },
     "select": {
-      "current_person": { "default": "mdi:account" },
-      "last_measurement_person": { "default": "mdi:account-switch" }
+      "current_person": {
+        "default": "mdi:account"
+      },
+      "last_measurement_person": {
+        "default": "mdi:account-switch"
+      }
     },
     "button": {
-      "sync": { "default": "mdi:sync" }
+      "sync": {
+        "default": "mdi:sync"
+      },
+      "set_clock": {
+        "default": "mdi:clock-check-outline"
+      }
+    }
+  },
+  "services": {
+    "get_measurements": {
+      "service": "mdi:clipboard-text-clock"
+    },
+    "assign_measurement": {
+      "service": "mdi:account-switch"
     }
   }
 }

@@ -15,6 +15,10 @@
         "data": {
           "persons": "People using the monitor"
         }
+      },
+      "link": {
+        "title": "Link to people in Home Assistant",
+        "description": "Optional. For each name you can choose the matching person from Home Assistant. The link is added to the event and to the sensors, for use in automations. Leave a field empty for no link."
       }
     },
     "abort": {
@@ -25,12 +29,36 @@
   "options": {
     "step": {
       "init": {
+        "title": "Microlife blood pressure monitor",
+        "menu_options": {
+          "persons": "People using the monitor",
+          "history": "Move measurements to another person"
+        }
+      },
+      "persons": {
         "title": "People using the monitor",
         "description": "Measurements already assigned keep their person. Removing a name removes that person's sensors.",
         "data": {
           "persons": "People using the monitor"
         }
+      },
+      "link": {
+        "title": "Link to people in Home Assistant",
+        "description": "Optional. For each name you can choose the matching person from Home Assistant. The link is added to the event and to the sensors, for use in automations. Leave a field empty for no link."
+      },
+      "history": {
+        "title": "Move measurements to another person",
+        "description": "Choose one or more measurements, newest first, and the person they belong to. Their sensors and statistics are updated.",
+        "data": {
+          "measurements": "Measurements",
+          "person": "Belongs to"
+        }
       }
+    },
+    "abort": {
+      "not_loaded": "The integration is not running. Reload it and try again.",
+      "no_persons": "No people are configured yet. Add their names first.",
+      "no_measurements": "There is no measurement yet."
     }
   },
   "entity": {
@@ -52,6 +80,17 @@
       },
       "last_sync": {
         "name": "Last read"
+      },
+      "evaluation": {
+        "name": "Evaluation",
+        "state": {
+          "normal": "Normal",
+          "elevated": "Elevated",
+          "hypertension_stage_1": "Hypertension stage 1",
+          "hypertension_stage_2": "Hypertension stage 2",
+          "hypertensive_crisis": "Hypertensive crisis",
+          "hypotension": "Hypotension"
+        }
       }
     },
     "select": {
@@ -71,6 +110,9 @@
     "button": {
       "sync": {
         "name": "Read now"
+      },
+      "set_clock": {
+        "name": "Set clock"
       }
     }
   },
@@ -83,6 +125,74 @@
     },
     "no_measurements": {
       "message": "There is no measurement yet."
+    },
+    "clock_failed": {
+      "message": "Could not set the monitor's clock: {error}. It has to be awake, with the Bluetooth symbol shown, and in range of a Bluetooth proxy."
+    },
+    "clock_not_confirmed": {
+      "message": "The monitor did not confirm the new time (answer: {answer}). Check the time on its display."
+    },
+    "device_not_found": {
+      "message": "This device is not a Microlife monitor set up in Home Assistant, or its integration is not running."
+    },
+    "unknown_person": {
+      "message": "\"{person}\" is not one of the people configured for this monitor ({persons})."
+    },
+    "measurement_not_found": {
+      "message": "There is no stored measurement taken at {measured_at}."
+    }
+  },
+  "selector": {
+    "person": {
+      "options": {
+        "unassigned": "Unassigned"
+      }
+    }
+  },
+  "services": {
+    "get_measurements": {
+      "name": "Get measurements",
+      "description": "Returns the stored measurements of a monitor, newest first.",
+      "fields": {
+        "device_id": {
+          "name": "Monitor",
+          "description": "The blood pressure monitor."
+        },
+        "person": {
+          "name": "Person",
+          "description": "Only the measurements of this person. Leave empty for all."
+        },
+        "start": {
+          "name": "From",
+          "description": "Only measurements taken at or after this time."
+        },
+        "end": {
+          "name": "Until",
+          "description": "Only measurements taken at or before this time."
+        },
+        "limit": {
+          "name": "Maximum number",
+          "description": "How many measurements to return at most."
+        }
+      }
+    },
+    "assign_measurement": {
+      "name": "Assign measurement",
+      "description": "Moves the measurement taken at a given time to a person.",
+      "fields": {
+        "device_id": {
+          "name": "Monitor",
+          "description": "The blood pressure monitor."
+        },
+        "measured_at": {
+          "name": "Measured at",
+          "description": "Date and time of the measurement, to the minute."
+        },
+        "person": {
+          "name": "Person",
+          "description": "Who the measurement belongs to. Leave empty for nobody."
+        }
+      }
     }
   }
 }

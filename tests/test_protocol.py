@@ -6,11 +6,15 @@ from datetime import datetime
 
 import pytest
 
+from custom_components.microlife_bp.evaluation import CATEGORIES, classify
 from custom_components.microlife_bp.protocol import (
+    CMD_DISCONNECT,
     CMD_GET_MEASUREMENTS,
     FrameAssembler,
     ProtocolError,
     build_command,
+    build_set_clock_command,
+    is_ack,
     parse_measurements,
 )
 
@@ -108,3 +112,47 @@ def test_stray_data_is_ignored() -> None:
     for chunk in chunked(frame, 34):
         result = assembler.feed(chunk)
     assert result == frame
+
+
+def test_session_commands() -> None:
+    """Disconnect and set-clock use the framing of the sibling model."""
+    assert bytes.fromhex("4DFF00020452") == CMD_DISCONNECT
+    when = datetime(2026, 12, 7, 11, 28, 30)
+    expected = [77, 255, 0, 8, 13, 26, 12, 7, 11, 28, 30]
+    expected.append(sum(expected) % 256)
+    assert build_set_clock_command(when) == bytes(expected)
+
+
+def test_is_ack() -> None:
+    """Only the short 0x81 frame is a confirmation."""
+    assert is_ack(
+        bytes.fromhex("4D31000281") + bytes([(0x4D + 0x31 + 2 + 0x81) & 0xFF])
+    )
+    assert not is_ack(build_frame([]))
+    assert not is_ack(bytes.fromhex("4D3100020152"))
+
+
+@pytest.mark.parametrize(
+    ("systolic", "diastolic", "expected"),
+    [
+        (119, 79, "normal"),
+        (90, 60, "normal"),
+        (120, 79, "elevated"),
+        (129, 60, "elevated"),
+        (125, 55, "elevated"),  # an elevated systolic is checked before a low diastolic
+        (130, 70, "hypertension_stage_1"),
+        (118, 80, "hypertension_stage_1"),
+        (139, 89, "hypertension_stage_1"),
+        (140, 70, "hypertension_stage_2"),
+        (118, 90, "hypertension_stage_2"),
+        (179, 119, "hypertension_stage_2"),
+        (180, 70, "hypertensive_crisis"),
+        (150, 120, "hypertensive_crisis"),
+        (89, 70, "hypotension"),
+        (100, 59, "hypotension"),
+    ],
+)
+def test_classify(systolic: int, diastolic: int, expected: str) -> None:
+    """The categories follow the thresholds, most severe first."""
+    assert classify(systolic, diastolic) == expected
+    assert expected in CATEGORIES
