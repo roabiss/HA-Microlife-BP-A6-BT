@@ -1,17 +1,38 @@
-<img src="custom_components/microlife_bp/brand/icon.png" width="96" align="right" alt="">
+<p align="center"><img src="assets/banner.png" alt="Microlife BP A6 BT for Home Assistant"></p>
 
 # Microlife BP A6 BT for Home Assistant
 
+[![Version](https://img.shields.io/github/v/tag/roabiss/HA-Microlife-BP-A6-BT?style=for-the-badge&label=version)](https://github.com/roabiss/HA-Microlife-BP-A6-BT/tags)
+[![License](https://img.shields.io/github/license/roabiss/HA-Microlife-BP-A6-BT?style=for-the-badge)](LICENSE)
+[![HACS](https://img.shields.io/badge/HACS-Custom-41BDF5?style=for-the-badge)](https://hacs.xyz)
+[![Checks](https://img.shields.io/github/actions/workflow/status/roabiss/HA-Microlife-BP-A6-BT/validate.yml?branch=main&style=for-the-badge&label=checks)](https://github.com/roabiss/HA-Microlife-BP-A6-BT/actions/workflows/validate.yml)
+[![Home Assistant](https://img.shields.io/badge/Home%20Assistant-2026.10%2B-18BCF2?style=for-the-badge)](https://www.home-assistant.io)
+
+*Unofficial integration. Not affiliated with Microlife. Not a medical product. [Română mai jos](#microlife-bp-a6-bt-pentru-home-assistant).*
+
+[![Open this repository in HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=roabiss&repository=HA-Microlife-BP-A6-BT&category=integration)
+[![Add the integration](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=microlife_bp)
+
+**What you get**
+
+- The Microlife BP A6 BT blood pressure monitor in Home Assistant over Bluetooth, through the adapters and ESPHome proxies you already have
+- No cloud, no phone app, no code on the ESP, no YAML
+- Automatic reading: take a measurement and it is in Home Assistant a few seconds later
+- Systolic, diastolic, pulse and an evaluation (normal, elevated, hypertension…) of every measurement
+- History import: everything in the monitor's memory, at the hour it was really taken
+- Several people on one monitor, each with their own sensors and statistics, optionally linked to Home Assistant persons
+- Moving a measurement to another person, from the interface
+- An event and actions for your own automations
+- English and Romanian
+
 Custom integration for the **Microlife BP A6 BT** blood pressure monitor. It reads the
 monitor over Bluetooth, locally, through any Bluetooth adapter or ESPHome Bluetooth proxy
-that Home Assistant uses. No cloud, no phone app, no code on the ESP.
+that Home Assistant uses.
 
-*Română mai jos.*
-
-> **Status: first version.** The protocol decoding is verified against recordings of a
-> real BP A6 BT (82 measurements covering every month of the year) and the integration
-> passes its test suite, but it has not yet run for long against a real monitor through
-> Home Assistant. Not a medical product; do not base treatment decisions on it.
+> **Status: early test version.** Reading, history import and persons are tested on a
+> real BP A6 BT with ESPHome proxies. Ending the session after a read and setting the
+> clock are covered by simulated tests only. Not a medical product; do not base
+> treatment decisions on it.
 
 ## What it does
 
@@ -40,6 +61,8 @@ that Home Assistant uses. No cloud, no phone app, no code on the ESP.
   ESPHome `ble_client` configured for it. The monitor accepts one connection at a time.
 
 ## Installation (HACS)
+
+Use the *Open this repository in HACS* button above, or:
 
 1. HACS → three dots → **Custom repositories**.
 2. Repository `https://github.com/roabiss/HA-Microlife-BP-A6-BT`, type **Integration**.
@@ -170,17 +193,42 @@ pytest
 
 The test frames are generated; the repository contains no real measurements.
 
+## Credits, license, disclaimer
+
+- The frame format and the commands for ending a session and setting the clock were
+  documented, for a sibling model, by
+  [joergmlpts/blood-pressure-monitor](https://github.com/joergmlpts/blood-pressure-monitor)
+  (MIT). The record layout of the BP A6 BT was worked out from recordings of a real
+  monitor; the code here is an independent implementation.
+- License: [MIT](LICENSE). Provided as is, without warranty.
+- Microlife is a trademark of its owner. This project is independent and unofficial.
+- Not a medical product. The values are those stored by the monitor; the evaluation is
+  a simple classification of single readings, not a diagnosis.
+
 ---
 
-# Română
+# Microlife BP A6 BT pentru Home Assistant
+
+*Integrare neoficială. Fără legătură cu Microlife. Nu este un produs medical.*
+
+**Ce primești**
+
+- Tensiometrul Microlife BP A6 BT în Home Assistant prin Bluetooth, prin adaptoarele și proxy-urile ESPHome pe care le ai deja
+- Fără cloud, fără aplicația de telefon, fără cod pe ESP, fără YAML
+- Citire automată: faci o măsurătoare și apare în Home Assistant după câteva secunde
+- Sistolică, diastolică, puls și evaluarea (normal, tensiune crescută, hipertensiune…) fiecărei măsurători
+- Import de istoric: tot ce e în memoria aparatului, la ora reală a măsurătorii
+- Mai multe persoane pe același aparat, fiecare cu senzori și statistici proprii, opțional legate de persoanele din Home Assistant
+- Mutarea unei măsurători la altă persoană, din interfață
+- Eveniment și acțiuni pentru automatizările tale
+- Română și engleză
 
 Integrare pentru tensiometrul **Microlife BP A6 BT**. Îl citește prin Bluetooth, local,
-prin orice adaptor sau proxy Bluetooth ESPHome folosit de Home Assistant. Fără cloud,
-fără aplicația de telefon, fără cod pe ESP.
+prin orice adaptor sau proxy Bluetooth ESPHome folosit de Home Assistant.
 
-> **Stadiu: prima versiune.** Decodarea protocolului este verificată pe înregistrări de
-> la un BP A6 BT real, iar integrarea își trece testele, dar nu a rulat încă mult timp
-> cu un tensiometru real prin Home Assistant. Nu este un produs medical.
+> **Stadiu: versiune de test timpurie.** Citirea, importul de istoric și persoanele sunt
+> testate pe un BP A6 BT real, cu proxy-uri ESPHome. Încheierea sesiunii după citire și
+> potrivirea ceasului sunt acoperite doar de teste simulate. Nu este un produs medical.
 
 ## Ce face
 
@@ -264,3 +312,15 @@ maxim. Ora exactă a fiecărei măsurători este în atributul `recent` al senzo
 - **Citește acum** funcționează doar cât tensiometrul este pornit, cu simbolul
   Bluetooth afișat.
 - La ștergerea integrării se șterg măsurătorile salvate de ea; statisticile rămân.
+
+## Surse, licență, limitări
+
+- Formatul cadrelor și comenzile de încheiere a sesiunii și de potrivire a ceasului au
+  fost documentate, pentru un model înrudit, de
+  [joergmlpts/blood-pressure-monitor](https://github.com/joergmlpts/blood-pressure-monitor)
+  (MIT). Structura înregistrărilor de la BP A6 BT a fost dedusă din capturi de la un
+  aparat real; codul de aici este o implementare independentă.
+- Licență: [MIT](LICENSE). Software oferit ca atare, fără nicio garanție.
+- Microlife este marcă a proprietarului ei. Proiectul este independent și neoficial.
+- Nu este un produs medical. Valorile sunt cele salvate de aparat; evaluarea este o
+  clasificare simplă a unei măsurători, nu un diagnostic.
