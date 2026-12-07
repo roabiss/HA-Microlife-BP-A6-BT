@@ -1,6 +1,6 @@
 name: Validate
 
-# Runs the checks; on main, a pre-release is published only after all of them
+# Runs the checks; on main, a release is published only after all of them
 # passed (see the last job).
 on:
   push:
@@ -41,10 +41,10 @@ jobs:
       - run: node --check custom_components/microlife_bp/frontend/microlife-bp-card.js
 
   # When the version in manifest.json has no release yet, publish a GitHub
-  # pre-release (and its tag) for it, with the matching section of
+  # release (and its tag) for it, with the matching section of
   # CHANGELOG.md as notes.
   release:
-    name: Pre-release
+    name: Release
     needs: [hassfest, tests, card]
     if: >-
       github.ref == 'refs/heads/main' &&
@@ -54,7 +54,7 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v5
-      - name: Publish the pre-release if this version has none
+      - name: Publish the release if this version has none
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -70,4 +70,4 @@ jobs:
             exit 1
           fi
           gh release create "$tag" --target "$GITHUB_SHA" --title "$tag" \
-            --notes-file notes.md --prerelease
+            --notes-file notes.md

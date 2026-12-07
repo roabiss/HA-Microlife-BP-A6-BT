@@ -2,7 +2,7 @@
 
 # Microlife BP A6 BT for Home Assistant
 
-[![Release](https://img.shields.io/github/v/release/roabiss/HA-Microlife-BP-A6-BT?include_prereleases&style=for-the-badge)](https://github.com/roabiss/HA-Microlife-BP-A6-BT/releases)
+[![Release](https://img.shields.io/github/v/release/roabiss/HA-Microlife-BP-A6-BT?style=for-the-badge)](https://github.com/roabiss/HA-Microlife-BP-A6-BT/releases)
 [![License](https://img.shields.io/github/license/roabiss/HA-Microlife-BP-A6-BT?style=for-the-badge)](LICENSE)
 [![HACS](https://img.shields.io/badge/HACS-Custom-41BDF5?style=for-the-badge)](https://hacs.xyz)
 [![Checks](https://img.shields.io/github/actions/workflow/status/roabiss/HA-Microlife-BP-A6-BT/validate.yml?branch=main&style=for-the-badge&label=checks)](https://github.com/roabiss/HA-Microlife-BP-A6-BT/actions/workflows/validate.yml)
@@ -30,10 +30,9 @@ Custom integration for the **Microlife BP A6 BT** blood pressure monitor. It rea
 monitor over Bluetooth, locally, through any Bluetooth adapter or ESPHome Bluetooth proxy
 that Home Assistant uses.
 
-> **Status: early test version.** Reading, history import and persons are tested on a
-> real BP A6 BT with ESPHome proxies. Ending the session after a read and setting the
-> clock are covered by simulated tests only. Not a medical product; do not base
-> treatment decisions on it.
+> **Status:** tested on a real BP A6 BT, with ESPHome Bluetooth proxies and Home
+> Assistant 2026.12. Other Microlife models are not supported. Not a medical product;
+> do not base treatment decisions on it.
 
 ## What it does
 
@@ -116,11 +115,11 @@ The same is available as actions, for scripts and automations:
 
 This is a simple classification of single readings, not a diagnosis.
 
-## Setting the clock (experimental)
+## Setting the clock
 
 The **Set clock** button sends Home Assistant's local time to the monitor. The command
-comes from the protocol of a sibling model and has not been confirmed on many BP A6 BT
-units: press it with the monitor awake and check the time on its display afterwards.
+comes from the protocol of a sibling model and was confirmed on one BP A6 BT: press it
+with the monitor awake and check the time on its display afterwards.
 
 ## Dashboard card
 
@@ -254,9 +253,9 @@ The test frames are generated; the repository contains no real measurements.
 Integrare pentru tensiometrul **Microlife BP A6 BT**. Îl citește prin Bluetooth, local,
 prin orice adaptor sau proxy Bluetooth ESPHome folosit de Home Assistant.
 
-> **Stadiu: versiune de test timpurie.** Citirea, importul de istoric și persoanele sunt
-> testate pe un BP A6 BT real, cu proxy-uri ESPHome. Încheierea sesiunii după citire și
-> potrivirea ceasului sunt acoperite doar de teste simulate. Nu este un produs medical.
+> **Stadiu:** testată pe un BP A6 BT real, cu proxy-uri Bluetooth ESPHome și Home
+> Assistant 2026.12. Alte modele Microlife nu sunt suportate. Nu este un produs medical;
+> nu lua decizii de tratament pe baza ei.
 
 ## Ce face
 
@@ -316,11 +315,11 @@ Același lucru se poate face prin acțiuni: `microlife_bp.get_measurements` (cit
 măsurătorile salvate) și `microlife_bp.assign_measurement` (mută măsurătoarea făcută la
 o anumită dată și oră).
 
-## Potrivirea ceasului (experimental)
+## Potrivirea ceasului
 
 Butonul **Potrivește ceasul** trimite tensiometrului ora locală din Home Assistant.
-Comanda vine din protocolul unui model înrudit: apasă butonul cu aparatul pornit și
-verifică apoi ora de pe ecranul lui.
+Comanda vine din protocolul unui model înrudit și a fost confirmată pe un BP A6 BT:
+apasă butonul cu aparatul pornit și verifică apoi ora de pe ecranul lui.
 
 ## Cardul pentru dashboard
 

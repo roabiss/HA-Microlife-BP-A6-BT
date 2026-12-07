@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0.0
+
+First regular release. The integration is the same as in 0.3.1.
+
+- Automatic reading of the Microlife BP A6 BT over Bluetooth, with history import
+- Several persons, optionally linked to Home Assistant persons
+- Evaluation, long-term statistics, event and actions
+- Dashboard card with the last measurement, table and charts
+
 ## 0.3.1
 
 Restart Home Assistant after updating, then reload the browser page.
