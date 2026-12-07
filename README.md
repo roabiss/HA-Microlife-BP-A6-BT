@@ -2,7 +2,7 @@
 
 # Microlife BP A6 BT for Home Assistant
 
-[![Version](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2Froabiss%2FHA-Microlife-BP-A6-BT%2Fmain%2Fcustom_components%2Fmicrolife_bp%2Fmanifest.json&query=%24.version&label=version&style=for-the-badge)](CHANGELOG.md)
+[![Release](https://img.shields.io/github/v/release/roabiss/HA-Microlife-BP-A6-BT?include_prereleases&style=for-the-badge)](https://github.com/roabiss/HA-Microlife-BP-A6-BT/releases)
 [![License](https://img.shields.io/github/license/roabiss/HA-Microlife-BP-A6-BT?style=for-the-badge)](LICENSE)
 [![HACS](https://img.shields.io/badge/HACS-Custom-41BDF5?style=for-the-badge)](https://hacs.xyz)
 [![Checks](https://img.shields.io/github/actions/workflow/status/roabiss/HA-Microlife-BP-A6-BT/validate.yml?branch=main&style=for-the-badge&label=checks)](https://github.com/roabiss/HA-Microlife-BP-A6-BT/actions/workflows/validate.yml)
