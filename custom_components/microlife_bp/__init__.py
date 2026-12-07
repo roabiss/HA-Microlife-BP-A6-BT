@@ -1,4 +1,4 @@
-"""Microlife Blood Pressure monitors over Bluetooth."""
+"""Microlife BP A6 BT blood pressure monitor over Bluetooth."""
 
 from __future__ import annotations
 
@@ -6,10 +6,12 @@ from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import config_validation as cv, device_registry as dr
 from homeassistant.helpers.typing import ConfigType
+from homeassistant.loader import async_get_integration
 from homeassistant.util import slugify
 
 from .const import CONF_PERSON_ENTITIES, CONF_PERSONS, DOMAIN, MANUFACTURER, MODEL
 from .device import MicrolifeConfigEntry, MicrolifeDevice
+from .frontend import async_setup_frontend
 from .services import async_setup_services
 
 PLATFORMS: list[Platform] = [Platform.BUTTON, Platform.SELECT, Platform.SENSOR]
@@ -18,8 +20,10 @@ CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
-    """Register the actions."""
+    """Register the actions and the dashboard card."""
     async_setup_services(hass)
+    integration = await async_get_integration(hass, DOMAIN)
+    await async_setup_frontend(hass, str(integration.version))
     return True
 
 

@@ -1,28 +1,73 @@
 name: Validate
 
+# Runs the checks; on main, a pre-release is published only after all of them
+# passed (see the last job).
 on:
   push:
   pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   hassfest:
+    name: Home Assistant validation (hassfest)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
       - uses: home-assistant/actions/hassfest@master
 
   tests:
+    name: Tests
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
         with:
           python-version: "3.14"
-      - run: pip install pytest-homeassistant-custom-component
-      # install the remaining packages in the versions Home Assistant pins
-      - run: >-
+      - name: Install
+        run: |
           pip install -r requirements_test.txt
-          -c "$(python -c 'import homeassistant, os;
-          print(os.path.join(os.path.dirname(homeassistant.__file__),
-          "package_constraints.txt"))')"
-      - run: pytest -q
+          python scripts/install_test_deps.py
+      - name: Run the tests
+        run: pytest -q
+
+  card:
+    name: Card syntax
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: node --check custom_components/microlife_bp/frontend/microlife-bp-card.js
+
+  # When the version in manifest.json has no release yet, publish a GitHub
+  # pre-release (and its tag) for it, with the matching section of
+  # CHANGELOG.md as notes.
+  release:
+    name: Pre-release
+    needs: [hassfest, tests, card]
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+      - name: Publish the pre-release if this version has none
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(jq -r .version custom_components/microlife_bp/manifest.json)
+          tag="v$version"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "Release $tag already exists."
+            exit 0
+          fi
+          awk -v v="## $version" '$0==v{f=1;next} /^## /{f=0} f' CHANGELOG.md > notes.md
+          if ! grep -q '[^[:space:]]' notes.md; then
+            echo "No CHANGELOG.md section for $version." >&2
+            exit 1
+          fi
+          gh release create "$tag" --target "$GITHUB_SHA" --title "$tag" \
+            --notes-file notes.md --prerelease

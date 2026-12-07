@@ -78,6 +78,8 @@ class MicrolifeDevice:
         self.initialized = False
         # Id of the monitor in the device registry, set during setup.
         self.device_id: str | None = None
+        # Set when the entry is unloaded; listeners are told once more.
+        self.stopped = False
 
         self._store: Store[dict[str, Any]] = Store(
             hass, STORAGE_VERSION, f"{DOMAIN}.{entry.entry_id}"
@@ -112,6 +114,9 @@ class MicrolifeDevice:
         if self._cancel_advertisement is not None:
             self._cancel_advertisement()
             self._cancel_advertisement = None
+        self.stopped = True
+        # The entities are gone by now; this tells the dashboard cards.
+        self._async_notify()
 
     async def async_flush(self) -> None:
         """Write the readings to disk now."""

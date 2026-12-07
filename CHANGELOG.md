@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.0
+
+Restart Home Assistant after updating, then reload the browser page.
+
+- New dashboard card “Microlife BP”: person and period selectors, table of readings with values over the thresholds in red, blood pressure chart with threshold lines, pulse chart
+- Readings can be moved to another person from the card's table
+- Pre-releases are published only after the checks pass
+
 ## 0.2.2
 
 - README: banner, badges, summary, credits and disclaimer

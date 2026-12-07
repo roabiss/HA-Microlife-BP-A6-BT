@@ -22,6 +22,7 @@
 - History import: everything in the monitor's memory, at the hour it was really taken
 - Several people on one monitor, each with their own sensors and statistics, optionally linked to Home Assistant persons
 - Moving a measurement to another person, from the interface
+- A dashboard card with the table of readings and blood pressure and pulse charts
 - An event and actions for your own automations
 - English and Romanian
 
@@ -120,6 +121,29 @@ This is a simple classification of single readings, not a diagnosis.
 The **Set clock** button sends Home Assistant's local time to the monitor. The command
 comes from the protocol of a sibling model and has not been confirmed on many BP A6 BT
 units: press it with the monitor awake and check the time on its display afterwards.
+
+## Dashboard card
+
+<p align="center"><img src="assets/card.png" width="820" alt="The card: table of readings and charts (example data)"></p>
+
+The integration brings its own card, **Microlife BP**: add it from the card picker of
+any dashboard (search for “Microlife”). Nothing has to be installed or added to the
+dashboard resources. After installing or updating the integration, reload the browser
+page once so the card is loaded.
+
+- Choose the person and the period (7, 30, 90 days, 1 year, all) at the top.
+- The table lists the stored readings, newest first; values at or above the thresholds
+  are red.
+- The blood pressure chart shows systolic and diastolic with the thresholds as dotted
+  lines; the pulse chart is below. On a phone the charts come first, then the table.
+- With persons configured, tap one or more rows and choose **Move to** to give those
+  readings to another person.
+
+The card uses the exact readings stored by the integration, not the hourly statistics.
+In its settings you can choose the monitor, a title, the thresholds (135/85 mmHg by
+default, the usual limits for measurements taken at home), the period shown first and
+whether the table and the charts are shown. The thresholds only affect the card; the
+evaluation sensor keeps its own categories.
 
 ## Graphs of the history
 
@@ -220,6 +244,7 @@ The test frames are generated; the repository contains no real measurements.
 - Import de istoric: tot ce e în memoria aparatului, la ora reală a măsurătorii
 - Mai multe persoane pe același aparat, fiecare cu senzori și statistici proprii, opțional legate de persoanele din Home Assistant
 - Mutarea unei măsurători la altă persoană, din interfață
+- Card de dashboard cu tabelul măsurătorilor și grafice de tensiune și puls
 - Eveniment și acțiuni pentru automatizările tale
 - Română și engleză
 
@@ -293,6 +318,27 @@ o anumită dată și oră).
 Butonul **Potrivește ceasul** trimite tensiometrului ora locală din Home Assistant.
 Comanda vine din protocolul unui model înrudit: apasă butonul cu aparatul pornit și
 verifică apoi ora de pe ecranul lui.
+
+## Cardul pentru dashboard
+
+Integrarea vine cu propriul card, **Microlife BP**: îl adaugi din lista de carduri a
+oricărui dashboard (caută „Microlife”). Nu trebuie instalat nimic și nu se adaugă
+resurse. După instalarea sau actualizarea integrării, reîncarcă o dată pagina din
+browser, ca să se încarce cardul.
+
+- Sus alegi persoana și perioada (7, 30, 90 de zile, 1 an, tot).
+- Tabelul afișează măsurătorile salvate, cele mai noi primele; valorile egale cu pragul
+  sau peste el sunt roșii.
+- Graficul de tensiune arată sistolica și diastolica, cu pragurile ca linii punctate;
+  dedesubt este graficul de puls. Pe telefon apar întâi graficele, apoi tabelul.
+- Dacă ai persoane configurate, apeși pe unul sau mai multe rânduri și alegi **Mută la**
+  ca să dai măsurătorile altei persoane.
+
+Cardul folosește măsurătorile exacte salvate de integrare, nu statisticile pe ore. Din
+setările lui alegi tensiometrul, un titlu, pragurile (implicit 135/85 mmHg, limitele
+uzuale pentru măsurători făcute acasă), perioada afișată la început și dacă se văd
+tabelul și graficele. Pragurile privesc doar cardul; senzorul de evaluare își păstrează
+categoriile.
 
 ## Graficele cu istoricul
 
