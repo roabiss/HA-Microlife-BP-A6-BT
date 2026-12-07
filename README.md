@@ -1,4 +1,6 @@
-# Microlife Blood Pressure for Home Assistant
+<img src="custom_components/microlife_bp/brand/icon.png" width="96" align="right" alt="">
+
+# Microlife BP A6 BT for Home Assistant
 
 Custom integration for the **Microlife BP A6 BT** blood pressure monitor. It reads the
 monitor over Bluetooth, locally, through any Bluetooth adapter or ESPHome Bluetooth proxy
@@ -41,13 +43,13 @@ that Home Assistant uses. No cloud, no phone app, no code on the ESP.
 
 1. HACS → three dots → **Custom repositories**.
 2. Repository `https://github.com/roabiss/HA-Microlife-BP-A6-BT`, type **Integration**.
-3. Install **Microlife Blood Pressure** and restart Home Assistant.
+3. Install **Microlife BP A6 BT** and restart Home Assistant.
 
 ## Setup
 
 1. Take a measurement so the monitor switches Bluetooth on.
 2. Settings → Devices & services: the monitor appears as discovered. Choose **Add**.
-   (Or **Add integration** → *Microlife Blood Pressure* while the monitor is awake.)
+   (Or **Add integration** → *Microlife BP A6 BT* while the monitor is awake.)
 3. Optionally enter the names of the people who use the monitor.
 
 The first read imports everything in the monitor's memory as history. Those
@@ -208,7 +210,7 @@ fără aplicația de telefon, fără cod pe ESP.
 
 1. HACS → cele trei puncte → **Custom repositories**.
 2. Repository `https://github.com/roabiss/HA-Microlife-BP-A6-BT`, tip **Integration**.
-3. Instalează **Microlife Blood Pressure** și repornește Home Assistant.
+3. Instalează **Microlife BP A6 BT** și repornește Home Assistant.
 
 ## Configurare
 
