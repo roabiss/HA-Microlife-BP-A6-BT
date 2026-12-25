@@ -60,11 +60,13 @@ that Home Assistant uses.
 - Nothing else may connect to the monitor: close the Microlife phone app and remove any
   ESPHome `ble_client` configured for it. The monitor accepts one connection at a time.
 
-## Installation (HACS)
+## Installation (Marketplace or HACS)
 
-Use the *Open this repository in HACS* button above, or:
+On Home Assistant 2026.11 and newer the Marketplace is built in (Settings →
+Marketplace); on older versions use HACS, with the *Open this repository in HACS*
+button above or by hand:
 
-1. HACS → three dots → **Custom repositories**.
+1. Settings → Marketplace (or HACS → three dots) → **Custom repositories**.
 2. Repository `https://github.com/roabiss/HA-Microlife-BP-A6-BT`, type **Integration**.
 3. Install **Microlife BP A6 BT** and restart Home Assistant.
 
@@ -286,9 +288,12 @@ prin orice adaptor sau proxy Bluetooth ESPHome folosit de Home Assistant.
 - Nimic altceva nu trebuie să se conecteze la tensiometru: închide aplicația Microlife
   de pe telefon și scoate orice `ble_client` ESPHome configurat pentru el.
 
-## Instalare (HACS)
+## Instalare (Marketplace sau HACS)
 
-1. HACS → cele trei puncte → **Custom repositories**.
+De la Home Assistant 2026.11, Marketplace este inclus (Setări → Marketplace); pe
+versiuni mai vechi se folosește HACS.
+
+1. Setări → Marketplace (sau HACS → cele trei puncte) → **Custom repositories**.
 2. Repository `https://github.com/roabiss/HA-Microlife-BP-A6-BT`, tip **Integration**.
 3. Instalează **Microlife BP A6 BT** și repornește Home Assistant.
 
