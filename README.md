@@ -6,7 +6,7 @@
 [![License](https://img.shields.io/github/license/roabiss/HA-Microlife-BP-A6-BT?style=for-the-badge)](LICENSE)
 [![HACS](https://img.shields.io/badge/HACS-Custom-41BDF5?style=for-the-badge)](https://hacs.xyz)
 [![Checks](https://img.shields.io/github/actions/workflow/status/roabiss/HA-Microlife-BP-A6-BT/validate.yml?branch=main&style=for-the-badge&label=checks)](https://github.com/roabiss/HA-Microlife-BP-A6-BT/actions/workflows/validate.yml)
-[![Home Assistant](https://img.shields.io/badge/Home%20Assistant-2026.10%2B-18BCF2?style=for-the-badge)](https://www.home-assistant.io)
+[![Home Assistant](https://img.shields.io/badge/Home%20Assistant-2026.10.4%2B-18BCF2?style=for-the-badge)](https://www.home-assistant.io)
 
 *Unofficial integration. Not affiliated with Microlife. Not a medical product. [Română mai jos](#microlife-bp-a6-bt-pentru-home-assistant).*
 
@@ -233,6 +233,8 @@ The test frames are generated; the repository contains no real measurements.
   [joergmlpts/blood-pressure-monitor](https://github.com/joergmlpts/blood-pressure-monitor)
   (MIT). The record layout of the BP A6 BT was worked out from recordings of a real
   monitor; the code here is an independent implementation.
+- The code was written with the help of an AI coding assistant (Claude) and
+  tested by the author on a real BP A6 BT with ESPHome Bluetooth proxies.
 - License: [MIT](LICENSE). Provided as is, without warranty.
 - Microlife is a trademark of its owner. This project is independent and unofficial.
 - Not a medical product. The values are those stored by the monitor; the evaluation is
@@ -386,6 +388,8 @@ maxim. Ora exactă a fiecărei măsurători este în atributul `recent` al senzo
   [joergmlpts/blood-pressure-monitor](https://github.com/joergmlpts/blood-pressure-monitor)
   (MIT). Structura înregistrărilor de la BP A6 BT a fost dedusă din capturi de la un
   aparat real; codul de aici este o implementare independentă.
+- Codul a fost scris cu ajutorul unui asistent de programare AI (Claude) și
+  testat de autor pe un BP A6 BT real, cu proxy-uri Bluetooth ESPHome.
 - Licență: [MIT](LICENSE). Software oferit ca atare, fără nicio garanție.
 - Microlife este marcă a proprietarului ei. Proiectul este independent și neoficial.
 - Nu este un produs medical. Valorile sunt cele salvate de aparat; evaluarea este o
