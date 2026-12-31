@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.1
+
+- New icon with a transparent background (no white tile)
+- README banner with the new icon
+- No change to how the integration works
+
 ## 1.1.0
 
 Restart Home Assistant after updating, then reload the browser page.
