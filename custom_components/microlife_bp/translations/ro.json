@@ -36,7 +36,8 @@
         "title": "Tensiometru Microlife",
         "menu_options": {
           "persons": "Persoanele care folosesc tensiometrul",
-          "history": "Mută măsurători la altă persoană"
+          "history": "Mută măsurători la altă persoană",
+          "access": "Cine poate muta măsurătorile"
         }
       },
       "persons": {
@@ -56,6 +57,13 @@
         "data": {
           "measurements": "Măsurători",
           "person": "Aparțin lui"
+        }
+      },
+      "access": {
+        "title": "Cine poate muta măsurătorile",
+        "description": "Implicit, orice utilizator din Home Assistant poate muta măsurătorile de la o persoană la alta, din card, din selector și prin acțiune. Activează opțiunea ca să permiți asta doar administratorilor. Toți pot vedea în continuare măsurătorile și pot alege persoana curentă; automatizările nu sunt afectate.",
+        "data": {
+          "admin_only_move": "Doar administratorii pot muta măsurătorile"
         }
       }
     },

@@ -124,9 +124,9 @@ def async_setup_services(hass: HomeAssistant) -> None:
                 break
         return {"measurements": result}
 
-    @callback
-    def assign_measurement(call: ServiceCall) -> None:
+    async def assign_measurement(call: ServiceCall) -> None:
         device = _device(hass, call)
+        await device.async_check_can_move(call.context)
         person = _person(device, call)
         measured_at = dt_util.as_local(_aware(call.data[ATTR_MEASURED_AT]))
         records = device.find(measured_at)

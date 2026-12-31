@@ -9,7 +9,14 @@ from homeassistant.helpers.typing import ConfigType
 from homeassistant.loader import async_get_integration
 from homeassistant.util import slugify
 
-from .const import CONF_PERSON_ENTITIES, CONF_PERSONS, DOMAIN, MANUFACTURER, MODEL
+from .const import (
+    CONF_ADMIN_ONLY_MOVE,
+    CONF_PERSONS,
+    CONF_PERSON_ENTITIES,
+    DOMAIN,
+    MANUFACTURER,
+    MODEL,
+)
 from .device import MicrolifeConfigEntry, MicrolifeDevice
 from .frontend import async_setup_frontend
 from .services import async_setup_services
@@ -81,6 +88,8 @@ async def _async_options_updated(
         or entry.options.get(CONF_PERSON_ENTITIES, {}) != device.person_entities
     ):
         await hass.config_entries.async_reload(entry.entry_id)
+        return
+    device.async_set_admin_only_move(entry.options.get(CONF_ADMIN_ONLY_MOVE, False))
 
 
 def _async_remove_stale_person_devices(

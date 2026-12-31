@@ -66,9 +66,12 @@ On Home Assistant 2026.11 and newer the Marketplace is built in (Settings →
 Marketplace); on older versions use HACS, with the *Open this repository in HACS*
 button above or by hand:
 
-1. Settings → Marketplace (or HACS → three dots) → **Custom repositories**.
-2. Repository `https://github.com/roabiss/HA-Microlife-BP-A6-BT`, type **Integration**.
-3. Install **Microlife BP A6 BT** and restart Home Assistant.
+1. Settings → Marketplace (or HACS): search for **Microlife BP A6 BT**.
+2. Install it and restart Home Assistant.
+
+The integration is in the default HACS list. If the search does not find it yet, add
+`https://github.com/roabiss/HA-Microlife-BP-A6-BT` under **Custom repositories**, type
+**Integration**.
 
 ## Setup
 
@@ -96,6 +99,20 @@ Deleting a name removes that person's sensors and statistics, and their measurem
 become unassigned; move them to someone else first if you want to keep them assigned.
 If a measurement arrives dated in the future, Home Assistant shows a repair notice:
 the monitor's clock is wrong (see *Setting the clock*).
+
+### Who can see and move measurements
+
+Every Home Assistant user, administrator or not, can see the stored measurements of
+every person and, by default, move them from one person to another (from the card, the
+selector and the action). That is usually what a household wants, but blood pressure is
+sensitive information: do not give a Home Assistant account to someone who should not
+see it.
+
+To stop other users from moving measurements, an administrator can turn on
+**Configure** → *Who can move measurements* → *Only administrators can move
+measurements*. Everyone can still see the measurements and choose the current person;
+automations and scripts are not affected. Seeing the measurements cannot be restricted
+per user.
 
 ### Correcting older measurements
 
@@ -295,9 +312,12 @@ prin orice adaptor sau proxy Bluetooth ESPHome folosit de Home Assistant.
 De la Home Assistant 2026.11, Marketplace este inclus (Setări → Marketplace); pe
 versiuni mai vechi se folosește HACS.
 
-1. Setări → Marketplace (sau HACS → cele trei puncte) → **Custom repositories**.
-2. Repository `https://github.com/roabiss/HA-Microlife-BP-A6-BT`, tip **Integration**.
-3. Instalează **Microlife BP A6 BT** și repornește Home Assistant.
+1. Setări → Marketplace (sau HACS): caută **Microlife BP A6 BT**.
+2. Instalează integrarea și repornește Home Assistant.
+
+Integrarea este în lista implicită HACS. Dacă nu apare încă la căutare, adaugă
+`https://github.com/roabiss/HA-Microlife-BP-A6-BT` la **Custom repositories**, tip
+**Integration**.
 
 ## Configurare
 
@@ -322,6 +342,20 @@ Dacă ștergi un nume, senzorii și statisticile acelei persoane se șterg, iar 
 ei devin neatribuite; mută-le întâi la altcineva dacă vrei să rămână atribuite. Dacă
 sosește o măsurătoare datată în viitor, Home Assistant afișează un mesaj în Reparații:
 ceasul tensiometrului este greșit (vezi *Potrivirea ceasului*).
+
+### Cine poate vedea și muta măsurătorile
+
+Orice utilizator din Home Assistant, administrator sau nu, poate vedea măsurătorile
+salvate ale tuturor persoanelor și, implicit, le poate muta de la o persoană la alta
+(din card, din selector și prin acțiune). Într-o gospodărie de obicei asta se dorește,
+dar tensiunea este o informație sensibilă: nu da cont în Home Assistant cuiva care nu
+ar trebui să o vadă.
+
+Ca să împiedici ceilalți utilizatori să mute măsurători, un administrator poate activa
+**Configurare** → *Cine poate muta măsurătorile* → *Doar administratorii pot muta
+măsurătorile*. Toți pot vedea în continuare măsurătorile și pot alege persoana curentă;
+automatizările și scripturile nu sunt afectate. Vederea măsurătorilor nu poate fi
+restricționată pe utilizator.
 
 ### Corectarea măsurătorilor mai vechi
 

@@ -7,6 +7,7 @@ from typing import Any
 
 import voluptuous as vol
 
+from homeassistant.auth.models import User
 from homeassistant.components import frontend, websocket_api
 from homeassistant.components.http import StaticPathConfig
 from homeassistant.config_entries import ConfigEntryState
@@ -45,10 +46,11 @@ def _entry(hass: HomeAssistant, entry_id: str | None) -> MicrolifeConfigEntry | 
     return None
 
 
-def _payload(entry: MicrolifeConfigEntry) -> dict[str, Any]:
+def _payload(entry: MicrolifeConfigEntry, user: User) -> dict[str, Any]:
     device: MicrolifeDevice = entry.runtime_data
     return {
         "entry_id": entry.entry_id,
+        "can_move": device.can_move(user),
         "name": device.name,
         "persons": device.persons,
         "records": [
@@ -92,7 +94,7 @@ def ws_subscribe(
             # The entry is being reloaded or removed: the card subscribes again.
             payload: dict[str, Any] = {"unloaded": True}
         else:
-            payload = _payload(entry)
+            payload = _payload(entry, connection.user)
         connection.send_message(websocket_api.event_message(msg["id"], payload))
 
     connection.subscriptions[msg["id"]] = device.async_add_listener(send)
@@ -120,6 +122,11 @@ def ws_assign(
         connection.send_error(msg["id"], websocket_api.ERR_NOT_FOUND, "No monitor")
         return
     device: MicrolifeDevice = entry.runtime_data
+    if not device.can_move(connection.user):
+        connection.send_error(
+            msg["id"], websocket_api.ERR_UNAUTHORIZED, "Only administrators can move"
+        )
+        return
     person = msg.get("person") or None
     if person is not None and person not in device.persons:
         connection.send_error(

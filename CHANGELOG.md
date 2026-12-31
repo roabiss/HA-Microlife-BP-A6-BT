@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.1.0
+
+Restart Home Assistant after updating, then reload the browser page.
+
+- New option under Configure → “Who can move measurements”: when on, only administrators can move measurements between persons (card, selector and action); off by default
+- README: states that every Home Assistant user can see all stored measurements, and by default move them
+- README: installation by searching in the Marketplace or HACS, now that the integration is in the default list
+
 ## 1.0.1
 
 Corrections after a review of 1.0.0. Restart Home Assistant after updating, then reload the browser page.

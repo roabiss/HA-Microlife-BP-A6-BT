@@ -18,6 +18,8 @@ WRITE_UUID: Final = "0000fff2-0000-1000-8000-00805f9b34fb"
 CONF_PERSONS: Final = "persons"
 # Optional link from a person's name to a Home Assistant person entity.
 CONF_PERSON_ENTITIES: Final = "person_entities"
+# When set, only administrators can move measurements between persons.
+CONF_ADMIN_ONLY_MOVE: Final = "admin_only_move"
 
 # Option value of the person selectors meaning "nobody".
 UNASSIGNED: Final = "unassigned"

@@ -36,7 +36,8 @@
         "title": "Microlife blood pressure monitor",
         "menu_options": {
           "persons": "People using the monitor",
-          "history": "Move measurements to another person"
+          "history": "Move measurements to another person",
+          "access": "Who can move measurements"
         }
       },
       "persons": {
@@ -56,6 +57,13 @@
         "data": {
           "measurements": "Measurements",
           "person": "Belongs to"
+        }
+      },
+      "access": {
+        "title": "Who can move measurements",
+        "description": "By default every Home Assistant user can move measurements from one person to another, from the card, the selector and the action. Turn this on to allow it only to administrators. Everyone can still see the measurements and choose the current person; automations are not affected.",
+        "data": {
+          "admin_only_move": "Only administrators can move measurements"
         }
       }
     },

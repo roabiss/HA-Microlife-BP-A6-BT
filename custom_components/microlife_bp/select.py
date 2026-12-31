@@ -73,4 +73,5 @@ class LastMeasurementPersonSelect(_PersonSelect):
 
     async def async_select_option(self, option: str) -> None:
         """Move the newest reading to a person."""
+        await self._device.async_check_can_move(self._context)
         self._device.async_reassign_latest(self._to_person(option))

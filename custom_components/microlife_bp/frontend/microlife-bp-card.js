@@ -532,6 +532,9 @@ class MicrolifeBpCard extends HTMLElement {
     const fmt = this._formatters(lang);
     const title = config.title || (this._data && this._data.name) || t.title;
     const persons = (this._data && this._data.persons) || [];
+    // False when an administrator allowed moving only to administrators.
+    const canMove = !this._data || this._data.can_move !== false;
+    if (!canMove) this._selected.clear();
     const sysLimit = Number(config.systolic_threshold) || 135;
     const diaLimit = Number(config.diastolic_threshold) || 85;
 
@@ -561,7 +564,7 @@ class MicrolifeBpCard extends HTMLElement {
         let who = "";
         if (latest.person && this._person === ALL) who = ` · ${esc(latest.person)}`;
         let whose = "";
-        if (!latest.person && persons.length) {
+        if (!latest.person && persons.length && canMove) {
           whose =
             `<div class="whose"><span>${esc(t.whose)}</span>` +
             persons
@@ -593,6 +596,7 @@ class MicrolifeBpCard extends HTMLElement {
         let table = "";
         if (config.show_table) {
           const showPerson = persons.length > 0;
+          const canPick = showPerson && canMove;
           const rows = [...records].reverse().slice(0, MAX_ROWS);
           table += `<div class="tablebox"><table><thead><tr><th class="l">${esc(t.date)}</th><th>${esc(compact ? t.sysShort : t.sys)}</th><th>${esc(compact ? t.diaShort : t.dia)}</th><th>${esc(t.pulse)}</th>`;
           if (showPerson) table += `<th class="l">${esc(t.person)}</th>`;
@@ -600,8 +604,8 @@ class MicrolifeBpCard extends HTMLElement {
           table += "</tr></thead><tbody>";
           for (const r of rows) {
             const selected = this._selected.has(r.k) ? " sel" : "";
-            const pick = showPerson ? ` data-k="${esc(r.k)}" tabindex="0"` : "";
-            table += `<tr class="${showPerson ? "pick" : ""}${selected}"${pick}>`;
+            const pick = canPick ? ` data-k="${esc(r.k)}" tabindex="0"` : "";
+            table += `<tr class="${canPick ? "pick" : ""}${selected}"${pick}>`;
             table += `<td class="l">${esc((compact ? fmt.short : fmt.full).format(new Date(r.time)))}</td>`;
             table += `<td class="${r.s >= sysLimit ? "hi" : ""}">${r.s}</td>`;
             table += `<td class="${r.d >= diaLimit ? "hi" : ""}">${r.d}</td>`;
@@ -612,7 +616,7 @@ class MicrolifeBpCard extends HTMLElement {
           }
           table += "</tbody></table></div>";
           if (records.length > MAX_ROWS) table += `<div class="note">${esc(t.more(MAX_ROWS))}</div>`;
-          if (showPerson) {
+          if (canPick) {
             if (this._selected.size) {
               if (this._target !== NOBODY && !persons.includes(this._target)) this._target = persons[0];
               const options = [

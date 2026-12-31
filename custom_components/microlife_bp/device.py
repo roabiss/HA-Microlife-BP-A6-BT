@@ -16,8 +16,9 @@ from homeassistant.components import bluetooth
 from homeassistant.components.bluetooth import BluetoothServiceInfoBleak
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_ADDRESS
-from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
-from homeassistant.exceptions import HomeAssistantError
+from homeassistant.auth.models import User
+from homeassistant.core import CALLBACK_TYPE, Context, HomeAssistant, callback
+from homeassistant.exceptions import HomeAssistantError, Unauthorized
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.storage import Store
 from homeassistant.util import slugify
@@ -26,6 +27,7 @@ from homeassistant.util import dt as dt_util
 from .const import (
     ACK_TIMEOUT,
     CLOCK_TOLERANCE,
+    CONF_ADMIN_ONLY_MOVE,
     CONF_PERSONS,
     CONF_PERSON_ENTITIES,
     DOMAIN,
@@ -74,6 +76,8 @@ class MicrolifeDevice:
             if name in self.persons and entity_id
         }
 
+        self.admin_only_move: bool = entry.options.get(CONF_ADMIN_ONLY_MOVE, False)
+
         self.records: list[Record] = []
         self.current_person: str | None = None
         self.last_sync: datetime | None = None
@@ -111,6 +115,29 @@ class MicrolifeDevice:
         self._cancel_advertisement = bluetooth.async_register_advertisement_callback(
             self.hass, self._async_on_advertisement, self.address
         )
+
+    @callback
+    def async_set_admin_only_move(self, value: bool) -> None:
+        """Apply the option and tell the entities and the dashboard cards."""
+        if value != self.admin_only_move:
+            self.admin_only_move = value
+            self._async_notify()
+
+    def can_move(self, user: User | None) -> bool:
+        """Return whether this user may move measurements between persons.
+
+        Without a user the call comes from Home Assistant itself (an
+        automation or a script), which the administrator wrote.
+        """
+        return not self.admin_only_move or user is None or user.is_admin
+
+    async def async_check_can_move(self, context: Context | None) -> None:
+        """Raise when the user behind a call may not move measurements."""
+        if not self.admin_only_move or context is None or context.user_id is None:
+            return
+        user = await self.hass.auth.async_get_user(context.user_id)
+        if user is None or not user.is_admin:
+            raise Unauthorized(context=context, permission="move measurements")
 
     @callback
     def _async_reconcile_persons(self) -> None:

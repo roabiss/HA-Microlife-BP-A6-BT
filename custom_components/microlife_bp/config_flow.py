@@ -19,6 +19,7 @@ from homeassistant.config_entries import (
 from homeassistant.const import CONF_ADDRESS
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.selector import (
+    BooleanSelector,
     EntitySelector,
     EntitySelectorConfig,
     SelectSelector,
@@ -30,6 +31,7 @@ from homeassistant.helpers.selector import (
 from homeassistant.util import slugify
 
 from .const import (
+    CONF_ADMIN_ONLY_MOVE,
     CONF_PERSONS,
     CONF_PERSON_ENTITIES,
     DOMAIN,
@@ -235,7 +237,9 @@ class MicrolifeOptionsFlow(OptionsFlow):
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         """Choose what to change."""
-        return self.async_show_menu(step_id="init", menu_options=["persons", "history"])
+        return self.async_show_menu(
+            step_id="init", menu_options=["persons", "history", "access"]
+        )
 
     async def async_step_persons(
         self, user_input: dict[str, Any] | None = None
@@ -284,6 +288,29 @@ class MicrolifeOptionsFlow(OptionsFlow):
                 CONF_PERSONS: self._persons,
                 CONF_PERSON_ENTITIES: clean_person_entities(self._persons, links),
             }
+        )
+
+    async def async_step_access(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Choose whether only administrators can move measurements."""
+        if user_input is not None:
+            return self.async_create_entry(
+                data={
+                    **self.config_entry.options,
+                    CONF_ADMIN_ONLY_MOVE: user_input[CONF_ADMIN_ONLY_MOVE],
+                }
+            )
+        return self.async_show_form(
+            step_id="access",
+            data_schema=self.add_suggested_values_to_schema(
+                vol.Schema({vol.Required(CONF_ADMIN_ONLY_MOVE): BooleanSelector()}),
+                {
+                    CONF_ADMIN_ONLY_MOVE: self.config_entry.options.get(
+                        CONF_ADMIN_ONLY_MOVE, False
+                    )
+                },
+            ),
         )
 
     async def async_step_history(
