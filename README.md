@@ -4,7 +4,7 @@
 
 [![Release](https://img.shields.io/github/v/release/roabiss/HA-Microlife-BP-A6-BT?style=for-the-badge)](https://github.com/roabiss/HA-Microlife-BP-A6-BT/releases)
 [![License](https://img.shields.io/github/license/roabiss/HA-Microlife-BP-A6-BT?style=for-the-badge)](LICENSE)
-[![HACS](https://img.shields.io/badge/HACS-Custom-41BDF5?style=for-the-badge)](https://hacs.xyz)
+[![HACS](https://img.shields.io/badge/HACS-Default-41BDF5?style=for-the-badge)](https://hacs.xyz)
 [![Checks](https://img.shields.io/github/actions/workflow/status/roabiss/HA-Microlife-BP-A6-BT/validate.yml?branch=main&style=for-the-badge&label=checks)](https://github.com/roabiss/HA-Microlife-BP-A6-BT/actions/workflows/validate.yml)
 [![Home Assistant](https://img.shields.io/badge/Home%20Assistant-2026.10.4%2B-18BCF2?style=for-the-badge)](https://www.home-assistant.io)
 
